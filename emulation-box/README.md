@@ -10,12 +10,22 @@ For now, [CoreELEC](https://coreelec.org/) seems to have great support for these
 ## Building CoreELEC
 
 Turns out I needed a custom device tree, which I have [commited here](https://github.com/Mercotui/CoreELEC_common_drivers/commit/ea2e9c460a9d292e1db97e48dfe6ffea3bae66dc).
-To add that device tree and the Duckstation emulator to CoreELEC, 
-apply the patches generated against the `coreelec-22` branch commit `26746fe2ba`:
+To add that device tree and the Duckstation emulator to CoreELEC,
+and to boot into Duckstation instead of Kodi, apply the patches generated against the `coreelec-22` branch commit `26746fe2ba`:
 
 ```bash
 0001-Bump-Amlogic-common-drivers-for-X98Q-Devicetree.patch
 0002-Add-duckstation-and-SDL2.patch
+0003-Boot-into-DuckStation-instead-of-Kodi.patch
+0004-Play-DuckStation-audio-over-ALSA-HDMI.patch
+```
+
+The device boots directly into Duckstation, and Kodi does not start.
+If you quit Duckstation from its menu, Kodi starts, and you can change the system configuration.
+To go back to Duckstation from Kodi, use SSH:
+
+```bash
+systemctl start duckstation
 ```
 
 Then use the container with all the needed build tools:

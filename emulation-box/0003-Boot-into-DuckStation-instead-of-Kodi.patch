@@ -1,0 +1,65 @@
+From b70cb16e9887af684dba0cd72e917e9c382823f5 Mon Sep 17 00:00:00 2001
+From: Menno van der Graaf <mennovandergraaf@hotmail.com>
+Date: Wed, 7 Oct 2026 15:21:49 +0200
+Subject: [PATCH] Boot into DuckStation instead of Kodi
+
+Add a duckstation.service that starts at boot in place of Kodi.
+When DuckStation quits, the service starts Kodi, so the user can
+change the system configuration.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/emulation/duckstation/package.mk        |  4 ++++
+ .../duckstation/system.d/duckstation.service     | 16 ++++++++++++++++
+ .../packages/mediacenter/kodi/package.mk         |  1 -
+ 3 files changed, 20 insertions(+), 1 deletion(-)
+ create mode 100644 packages/emulation/duckstation/system.d/duckstation.service
+
+diff --git a/packages/emulation/duckstation/package.mk b/packages/emulation/duckstation/package.mk
+index bd5a995ec0..b49c5cb9ec 100644
+--- a/packages/emulation/duckstation/package.mk
++++ b/packages/emulation/duckstation/package.mk
+@@ -62,3 +62,7 @@ makeinstall_target() {
+   ln -sf ../lib/duckstation/duckstation-nogui ${INSTALL}/usr/bin/duckstation-nogui
+   install -m 0755 ${PKG_DIR}/scripts/duckstation.sh ${INSTALL}/usr/bin/duckstation.sh
+ }
++
++post_install() {
++  enable_service duckstation.service
++}
+diff --git a/packages/emulation/duckstation/system.d/duckstation.service b/packages/emulation/duckstation/system.d/duckstation.service
+new file mode 100644
+index 0000000000..ea3dbfeaa1
+--- /dev/null
++++ b/packages/emulation/duckstation/system.d/duckstation.service
+@@ -0,0 +1,16 @@
++[Unit]
++Description=DuckStation PlayStation Emulator
++After=graphical.target kodi.service
++Requires=graphical.target
++# Both need the display, starting one stops the other
++Conflicts=kodi.service
++
++[Service]
++Environment=HOME=/storage
++ExecStart=/usr/bin/duckstation.sh
++# Fall back to Kodi when DuckStation quits or crashes, but not during shutdown
++ExecStopPost=/bin/sh -c '[ "$$(systemctl is-system-running)" = "stopping" ] || systemctl --no-block start kodi.service'
++TimeoutStopSec=30
++
++[Install]
++WantedBy=kodi.target
+diff --git a/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk b/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk
+index 719c6260ad..440ff6a31d 100644
+--- a/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk
++++ b/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk
+@@ -477,6 +477,5 @@ post_install() {
+   enable_service kodi-poweroff.service
+   enable_service kodi-reboot.service
+   enable_service kodi-waitonnetwork.service
+-  enable_service kodi.service
+   enable_service kodi-cleanpackagecache.service
+ }
+-- 
+2.34.1
+

@@ -1,0 +1,33 @@
+From 021688639322eed2c2576ea75eb4bcf56e807a6a Mon Sep 17 00:00:00 2001
+From: Menno van der Graaf <mennovandergraaf@hotmail.com>
+Date: Wed, 7 Oct 2026 15:28:17 +0200
+Subject: [PATCH] Play DuckStation audio over ALSA HDMI
+
+PulseAudio runs in system mode with only a null sink, and SDL2
+selects PulseAudio first, so DuckStation played no sound. Make SDL2
+use ALSA and the HDMI device, the same output that Kodi uses.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/emulation/duckstation/scripts/duckstation.sh | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/packages/emulation/duckstation/scripts/duckstation.sh b/packages/emulation/duckstation/scripts/duckstation.sh
+index 761464a61b..f174638ea3 100755
+--- a/packages/emulation/duckstation/scripts/duckstation.sh
++++ b/packages/emulation/duckstation/scripts/duckstation.sh
+@@ -26,6 +26,11 @@ if [ ! -L "${LOCAL_CONFIG}/duckstation" ]; then
+   ln -s "${CONFIG_DIR}" "${LOCAL_CONFIG}/duckstation"
+ fi
+ 
++# PulseAudio runs in system mode with only a null sink, so SDL must use ALSA.
++# Kodi also plays to the HDMI device over ALSA.
++export SDL_AUDIODRIVER="${SDL_AUDIODRIVER:-alsa}"
++export AUDIODEV="${AUDIODEV:-plug:hdmi}"
++
+ if [ -z "${1}" ]; then
+   exec duckstation-nogui -fullscreen -settings "${CONFIG_DIR}/settings.ini"
+ else
+-- 
+2.34.1
+
