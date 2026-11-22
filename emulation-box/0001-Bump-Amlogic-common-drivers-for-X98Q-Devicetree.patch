@@ -32,10 +32,9 @@ index f3740e3511..7f6d65ddf6 100644
  
  PKG_NAME="common_drivers"
 -PKG_VERSION="cc3de300e3c6c7c4ec626a0d8c9250cabf5cadbf"
-+PKG_VERSION="ea2e9c460a9d292e1db97e48dfe6ffea3bae66dc"
++PKG_VERSION="1135ee7ec4ddb44ff8e5f3cc2f576c9ab2e5400c"
  PKG_SHA256=""
  PKG_LICENSE="GPL-2.0+ OR MIT"
  PKG_SITE="https://coreelec.org"
 -- 
 2.55.0
-
