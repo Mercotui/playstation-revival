@@ -1,7 +1,7 @@
-From 628562fabdb2bbb7a4de0152a842d13cb1b33540 Mon Sep 17 00:00:00 2001
+From 442ea10382f659b9203e3f381d5cd18a4e259f51 Mon Sep 17 00:00:00 2001
 From: Menno van der Graaf <mennovandergraaf@hotmail.com>
 Date: Thu, 1 Oct 2026 21:34:10 +0200
-Subject: [PATCH 1/2] Bump Amlogic common drivers for X98Q Devicetree
+Subject: [PATCH 1/3] Bump Amlogic common drivers for X98Q Devicetree
 
 Also fix the talloc download.
 ---
@@ -24,7 +24,7 @@ index f7dc3dd479..4f68d60c88 100644
  PKG_LONGDESC="talloc is a hierarchical, reference counted memory pool system with destructors"
  
 diff --git a/projects/Amlogic-ce/packages/linux-drivers/amlogic/common_drivers/package.mk b/projects/Amlogic-ce/packages/linux-drivers/amlogic/common_drivers/package.mk
-index f3740e3511..7f6d65ddf6 100644
+index f3740e3511..d3b4ab3688 100644
 --- a/projects/Amlogic-ce/packages/linux-drivers/amlogic/common_drivers/package.mk
 +++ b/projects/Amlogic-ce/packages/linux-drivers/amlogic/common_drivers/package.mk
 @@ -2,7 +2,7 @@
@@ -37,4 +37,5 @@ index f3740e3511..7f6d65ddf6 100644
  PKG_LICENSE="GPL-2.0+ OR MIT"
  PKG_SITE="https://coreelec.org"
 -- 
-2.55.0
+2.56.1
+

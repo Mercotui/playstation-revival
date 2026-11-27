@@ -1,0 +1,200 @@
+From fefb37c1d268793465b754b6d9bfb0b1183aac9a Mon Sep 17 00:00:00 2001
+From: Menno van der Graaf <mennovandergraaf@hotmail.com>
+Date: Fri, 27 Nov 2026 23:22:40 +0100
+Subject: [PATCH 3/3] Add the DuckStation AppImage under Weston's kiosk shell
+
+Package the official DuckStation arm64 AppImage and start it at boot
+under Weston instead of Kodi. When DuckStation quits by itself, Kodi
+starts as the fallback, which stops Weston.
+
+- duckstation: ship the AppImage unmodified in /usr/lib/duckstation and
+  launch it directly, so it mounts itself through FUSE. Official Linux
+  builds refuse to start any other way (unpacked, or from /usr), failing
+  in Core::ProcessStartup() with an empty error dialog. Unstripped, as
+  stripping cuts off the appended squashfs. Follows the rolling "latest"
+  release, so the pinned sha256 has to be updated when it moves.
+- /usr/bin/duckstation launcher: sets up the Wayland and ALSA HDMI
+  environment, seeds a default settings.ini and runs the big picture UI.
+- duckstation.service: binds to weston.service and conflicts with Kodi.
+  ExecStopPost starts Kodi only when DuckStation quits by itself, not on
+  systemd-initiated stops (stop, restart, shutdown, Kodi taking over),
+  which always have a job queued for the unit.
+- weston.service drop-in: kiosk shell, Type=notify through the
+  systemd-notify module, start after libmali.service, and stop the boot
+  splash first. splash-image keeps animating until it gets SIGUSR1,
+  which normally happens when Kodi starts, and otherwise keeps a CPU
+  core at 100%.
+- kodi: no longer enable kodi.service at boot.
+- image: add duckstation with WESTON_SUPPORT=yes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../config/weston-duckstation.conf            | 10 +++++
+ packages/emulation/duckstation/package.mk     | 39 ++++++++++++++++++
+ .../emulation/duckstation/scripts/duckstation | 40 +++++++++++++++++++
+ .../duckstation/system.d/duckstation.service  | 18 +++++++++
+ packages/virtual/image/package.mk             |  2 +-
+ .../packages/mediacenter/kodi/package.mk      |  1 -
+ 6 files changed, 108 insertions(+), 2 deletions(-)
+ create mode 100644 packages/emulation/duckstation/config/weston-duckstation.conf
+ create mode 100644 packages/emulation/duckstation/package.mk
+ create mode 100755 packages/emulation/duckstation/scripts/duckstation
+ create mode 100644 packages/emulation/duckstation/system.d/duckstation.service
+
+diff --git a/packages/emulation/duckstation/config/weston-duckstation.conf b/packages/emulation/duckstation/config/weston-duckstation.conf
+new file mode 100644
+index 0000000000..c4b0502950
+--- /dev/null
++++ b/packages/emulation/duckstation/config/weston-duckstation.conf
+@@ -0,0 +1,10 @@
++# Installed by the duckstation package: run Weston as a kiosk for DuckStation
++[Unit]
++After=libmali.service
++
++[Service]
++Type=notify
++# The boot splash animation keeps running until someone stops it (normally Kodi), burning a CPU core
++ExecStartPre=-/bin/killall -s SIGUSR1 splash-image
++ExecStart=
++ExecStart=/usr/bin/weston --backend=drm --shell=kiosk --modules=systemd-notify.so --log=/var/log/weston.log
+diff --git a/packages/emulation/duckstation/package.mk b/packages/emulation/duckstation/package.mk
+new file mode 100644
+index 0000000000..d26a947671
+--- /dev/null
++++ b/packages/emulation/duckstation/package.mk
+@@ -0,0 +1,39 @@
++# SPDX-License-Identifier: GPL-2.0
++# Copyright (C) 2026-present Team CoreELEC (https://coreelec.org)
++
++PKG_NAME="duckstation"
++PKG_VERSION="latest"
++PKG_SHA256="3cd9e8465a6979e98eea69f5c512d4764b9f1f9d8cc58422665eede4b0a3e045"
++PKG_ARCH="aarch64"
++PKG_LICENSE="nonfree"
++PKG_SITE="https://github.com/stenzek/duckstation"
++PKG_URL="https://github.com/stenzek/duckstation/releases/download/${PKG_VERSION}/DuckStation-arm64.AppImage"
++PKG_DEPENDS_TARGET="toolchain weston ${OPENGLES}"
++PKG_LONGDESC="DuckStation PlayStation emulator, the official arm64 AppImage run under Weston's kiosk shell"
++PKG_TOOLCHAIN="manual"
++# Official Linux builds only run as an unmodified AppImage mounted through FUSE, so ship the file as is.
++# Stripping would cut off the squashfs appended to the AppImage runtime.
++PKG_BUILD_FLAGS="-strip -sysroot"
++
++unpack() {
++  mkdir -p ${PKG_BUILD}
++    cp ${SOURCES}/${PKG_NAME}/${PKG_SOURCE_NAME} ${PKG_BUILD}/DuckStation-arm64.AppImage
++}
++
++makeinstall_target() {
++  mkdir -p ${INSTALL}/usr/lib/duckstation
++    install -m 0755 ${PKG_BUILD}/DuckStation-arm64.AppImage ${INSTALL}/usr/lib/duckstation
++
++  mkdir -p ${INSTALL}/usr/bin
++    cp ${PKG_DIR}/scripts/duckstation ${INSTALL}/usr/bin/duckstation
++    chmod 0755 ${INSTALL}/usr/bin/duckstation
++
++  # Run Weston with the kiosk shell, so DuckStation is fullscreen
++  mkdir -p ${INSTALL}/usr/lib/systemd/system/weston.service.d
++    cp ${PKG_DIR}/config/weston-duckstation.conf \
++       ${INSTALL}/usr/lib/systemd/system/weston.service.d/duckstation.conf
++}
++
++post_install() {
++  enable_service duckstation.service
++}
+diff --git a/packages/emulation/duckstation/scripts/duckstation b/packages/emulation/duckstation/scripts/duckstation
+new file mode 100755
+index 0000000000..773c1a289b
+--- /dev/null
++++ b/packages/emulation/duckstation/scripts/duckstation
+@@ -0,0 +1,40 @@
++#!/bin/sh
++
++# SPDX-License-Identifier: GPL-2.0
++# Copyright (C) 2026-present Team CoreELEC (https://coreelec.org)
++
++# DuckStation shows a blocking warning when LD_LIBRARY_PATH is set
++unset LD_LIBRARY_PATH
++
++export HOME=/storage
++export XDG_RUNTIME_DIR=/var/run/0-runtime-dir
++export WAYLAND_DISPLAY=wayland-1
++export QT_QPA_PLATFORM=wayland
++
++# Audio through ALSA to the HDMI output
++export SDL_AUDIO_DRIVER=alsa
++export SDL_AUDIODRIVER=alsa
++export AUDIODEV=plug:hdmi
++export SDL_AUDIO_DEVICE_NAME=plug:hdmi
++amixer -q -c 0 cset name='HDMITX Audio Source Select' 1 2>/dev/null || true
++
++SETTINGS="${HOME}/.local/share/duckstation/settings.ini"
++if [ ! -f "${SETTINGS}" ]; then
++  mkdir -p "$(dirname "${SETTINGS}")" /storage/roms/bios
++  cat > "${SETTINGS}" <<EOS
++[GPU]
++Renderer = OpenGL
++
++[Logging]
++LogLevel = Info
++
++[BIOS]
++SearchDirectory = /storage/roms/bios
++
++[Audio]
++Backend = SDL
++EOS
++fi
++
++# The AppImage mounts itself through FUSE, official builds refuse to run any other way
++exec /usr/lib/duckstation/DuckStation-arm64.AppImage -bigpicture "$@"
+diff --git a/packages/emulation/duckstation/system.d/duckstation.service b/packages/emulation/duckstation/system.d/duckstation.service
+new file mode 100644
+index 0000000000..7fb4e31427
+--- /dev/null
++++ b/packages/emulation/duckstation/system.d/duckstation.service
+@@ -0,0 +1,18 @@
++[Unit]
++Description=DuckStation PlayStation Emulator
++BindsTo=weston.service
++After=weston.service kodi.service
++# Both need the display, starting one stops the other
++Conflicts=kodi.service
++
++[Service]
++Environment=HOME=/storage
++WorkingDirectory=/storage
++ExecStart=/usr/bin/duckstation
++# Fall back to Kodi when DuckStation quits or crashes by itself. Skip it when systemd stops DuckStation
++# on purpose (stop, restart, shutdown, Kodi taking over), which always comes with a job for this unit.
++ExecStopPost=/bin/sh -c '[ -n "$$(systemctl list-jobs --no-legend duckstation.service)" ] || systemctl --no-block start kodi.service'
++TimeoutStopSec=30
++
++[Install]
++WantedBy=kodi.target
+diff --git a/packages/virtual/image/package.mk b/packages/virtual/image/package.mk
+index 3c2f718dcd..86069b247c 100644
+--- a/packages/virtual/image/package.mk
++++ b/packages/virtual/image/package.mk
+@@ -63,6 +63,6 @@ fi
+ [ ! "${PROJECT}" = "RPi" ] && [ "${PROJECT}" != "Amlogic-ce" ] && PKG_DEPENDS_TARGET+=" ntfsprogs-plus"
+ 
+ # Weston Wayland compositor
+-[ "${WESTON_SUPPORT}" = "yes" ] && PKG_DEPENDS_TARGET+=" weston"
++[ "${WESTON_SUPPORT}" = "yes" ] && PKG_DEPENDS_TARGET+=" weston duckstation"
+ 
+ true
+diff --git a/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk b/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk
+index 719c6260ad..440ff6a31d 100644
+--- a/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk
++++ b/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk
+@@ -477,6 +477,5 @@ post_install() {
+   enable_service kodi-poweroff.service
+   enable_service kodi-reboot.service
+   enable_service kodi-waitonnetwork.service
+-  enable_service kodi.service
+   enable_service kodi-cleanpackagecache.service
+ }
+-- 
+2.56.1
+

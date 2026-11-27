@@ -1,0 +1,375 @@
+From 161156dd3a35285544226048b65c077603fcdeb4 Mon Sep 17 00:00:00 2001
+From: Menno van der Graaf <mennovandergraaf@hotmail.com>
+Date: Thu, 26 Nov 2026 00:46:44 +0100
+Subject: [PATCH 2/3] Add Weston on the Amlogic libMali driver
+
+Build Weston next to Kodi for Amlogic-no with the new WESTON_SUPPORT
+option. DISPLAYSERVER stays "no", so Kodi keeps its native aml
+platform, and weston.service is started on demand only.
+
+- wayland, wayland-protocols, seatd: install into the sysroot when
+  WESTON_SUPPORT=yes, so Weston can build against them.
+- weston: depend on libdisplay-info and the GLES driver, build the
+  kiosk shell and weston-simple-egl, drop --tty=1 (unsupported in
+  Weston 16) and select the DRM backend explicitly. When it is not
+  the display server, leave it disabled, pull in seatd, conflict with
+  Kodi, and drop the Kodi launcher. Fall back to the per-device
+  CoreELEC splash as wallpaper.
+- weston patches: allow libdisplay-info 0.4 and keep the color format
+  mask non-empty after a hotplug without EDID (both upstream), and
+  raise the per-client connection buffer to 1 MiB so a busy client is
+  not disconnected.
+- opengl-meson: libMali r44p0 provides the Mesa 21.3 GBM API, so
+  report that version in gbm.pc. Point libwayland-egl at libMali,
+  because its eglCreateWindowSurface expects its own wl_egl_window
+  layout; the wayland package no longer installs its libwayland-egl
+  into the image for opengl-meson.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/virtual/image/package.mk             |  3 ++
+ packages/wayland/lib/seatd/package.mk         |  4 +-
+ packages/wayland/wayland-protocols/package.mk |  4 +-
+ packages/wayland/wayland/package.mk           | 13 +++++-
+ packages/wayland/weston/package.mk            | 26 +++++++++---
+ .../0001-Allow-libdisplay-info-0.4.0.patch    | 27 ++++++++++++
+ ...the-color_format_mask-is-never-empty.patch | 38 +++++++++++++++++
+ ...e-the-default-max-client-buffer-size.patch | 41 +++++++++++++++++++
+ .../wayland/weston/system.d/weston.service    |  2 +-
+ .../Amlogic-ce/devices/Amlogic-no/options     |  3 ++
+ .../packages/opengl-meson/package.mk          | 10 +++++
+ 11 files changed, 159 insertions(+), 12 deletions(-)
+ create mode 100644 packages/wayland/weston/patches/0001-Allow-libdisplay-info-0.4.0.patch
+ create mode 100644 packages/wayland/weston/patches/0002-backend-drm-ensure-that-the-color_format_mask-is-never-empty.patch
+ create mode 100644 packages/wayland/weston/patches/0003-frontend-raise-the-default-max-client-buffer-size.patch
+
+diff --git a/packages/virtual/image/package.mk b/packages/virtual/image/package.mk
+index f1cb72a8f7..3c2f718dcd 100644
+--- a/packages/virtual/image/package.mk
++++ b/packages/virtual/image/package.mk
+@@ -62,4 +62,7 @@ fi
+ # NTFS programs for all except RPi until RPi is updated to kernel > 6.18
+ [ ! "${PROJECT}" = "RPi" ] && [ "${PROJECT}" != "Amlogic-ce" ] && PKG_DEPENDS_TARGET+=" ntfsprogs-plus"
+ 
++# Weston Wayland compositor
++[ "${WESTON_SUPPORT}" = "yes" ] && PKG_DEPENDS_TARGET+=" weston"
++
+ true
+diff --git a/packages/wayland/lib/seatd/package.mk b/packages/wayland/lib/seatd/package.mk
+index cf6b4fba35..2f4c60bbc0 100644
+--- a/packages/wayland/lib/seatd/package.mk
++++ b/packages/wayland/lib/seatd/package.mk
+@@ -10,7 +10,7 @@ PKG_URL="https://git.sr.ht/~kennylevinsen/seatd/archive/${PKG_VERSION}.tar.gz"
+ PKG_DEPENDS_TARGET="toolchain systemd"
+ PKG_LONGDESC="A minimal seat management daemon, and a universal seat management library."
+ 
+-if [ "${DISPLAYSERVER}" != "wl" ]; then
++if [ "${DISPLAYSERVER}" != "wl" -a "${WESTON_SUPPORT}" != "yes" ]; then
+   PKG_BUILD_FLAGS="-sysroot"
+ fi
+ 
+@@ -27,7 +27,7 @@ pre_configure_target() {
+ }
+ 
+ post_install() {
+-  if [ "${DISPLAYSERVER}" = "wl" ]; then
++  if [ "${DISPLAYSERVER}" = "wl" -o "${WESTON_SUPPORT}" = "yes" ]; then
+     enable_service seatd.service
+   fi
+ }
+diff --git a/packages/wayland/wayland-protocols/package.mk b/packages/wayland/wayland-protocols/package.mk
+index 06e0b679f0..3753239739 100644
+--- a/packages/wayland/wayland-protocols/package.mk
++++ b/packages/wayland/wayland-protocols/package.mk
+@@ -10,14 +10,14 @@ PKG_URL="https://gitlab.freedesktop.org/wayland/${PKG_NAME}/-/releases/${PKG_VER
+ PKG_DEPENDS_TARGET="toolchain wayland:host"
+ PKG_LONGDESC="Specifications of extended Wayland protocols"
+ 
+-if [ "${DISPLAYSERVER}" != "wl" ]; then
++if [ "${DISPLAYSERVER}" != "wl" -a "${WESTON_SUPPORT}" != "yes" ]; then
+   PKG_BUILD_FLAGS="-sysroot"
+ fi
+ 
+ PKG_MESON_OPTS_TARGET="-Dtests=false"
+ 
+ post_makeinstall_target() {
+-  if [ "${DISPLAYSERVER}" = "wl" ]; then
++  if [ "${DISPLAYSERVER}" = "wl" -o "${WESTON_SUPPORT}" = "yes" ]; then
+     safe_remove ${INSTALL}
+   else
+     sed -e "s|^pkgdatadir=.*\$|pkgdatadir=${INSTALL}/usr/share/wayland-protocols|" \
+diff --git a/packages/wayland/wayland/package.mk b/packages/wayland/wayland/package.mk
+index 4c8ab29994..9e46b53e76 100644
+--- a/packages/wayland/wayland/package.mk
++++ b/packages/wayland/wayland/package.mk
+@@ -13,7 +13,7 @@ PKG_LONGDESC="a display server protocol"
+ 
+ PKG_BUILD_FLAGS="-ndebug"
+ 
+-if [ "${DISPLAYSERVER}" != "wl" ]; then
++if [ "${DISPLAYSERVER}" != "wl" -a "${WESTON_SUPPORT}" != "yes" ]; then
+   PKG_BUILD_FLAGS+=" -sysroot"
+ fi
+ 
+@@ -30,9 +30,18 @@ PKG_MESON_OPTS_TARGET="-Dlibraries=true \
+                        -Ddtd_validation=false"
+ 
+ post_makeinstall_host() {
+-  if [ "${DISPLAYSERVER}" = "wl" ]; then
++  if [ "${DISPLAYSERVER}" = "wl" -o "${WESTON_SUPPORT}" = "yes" ]; then
+     cp ${TOOLCHAIN}/lib/pkgconfig/wayland-scanner.pc ${SYSROOT_PREFIX}/usr/lib/pkgconfig/
+     mkdir -p ${SYSROOT_PREFIX}/usr/share/wayland
+       cp ${TOOLCHAIN}/share/wayland/wayland.xml ${SYSROOT_PREFIX}/usr/share/wayland/
+   fi
+ }
++
++post_makeinstall_target() {
++  # The Amlogic libMali blob has its own wl_egl_window implementation with an incompatible struct layout.
++  # opengl-meson points libwayland-egl.so* at libMali instead, so don't install this one into the image.
++  # The sysroot keeps it, so -lwayland-egl still links and records NEEDED libwayland-egl.so.1.
++  if [ "${OPENGLES}" = "opengl-meson" ]; then
++    rm -f ${INSTALL}/usr/lib/libwayland-egl.so*
++  fi
++}
+diff --git a/packages/wayland/weston/package.mk b/packages/wayland/weston/package.mk
+index 3cd6a5eb6e..a1cf70817b 100644
+--- a/packages/wayland/weston/package.mk
++++ b/packages/wayland/weston/package.mk
+@@ -7,7 +7,10 @@ PKG_SHA256="dfb32e2bccabda957b94a8d0ec6075acd18c71c87ebc543ee3e618d294ca0f7f"
+ PKG_LICENSE="MIT"
+ PKG_SITE="https://wayland.freedesktop.org/"
+ PKG_URL="https://gitlab.freedesktop.org/wayland/weston/-/releases/${PKG_VERSION}/downloads/${PKG_NAME}-${PKG_VERSION}.tar.xz"
+-PKG_DEPENDS_TARGET="toolchain cairo dbus libdrm libinput libjpeg-turbo libxcb libxkbcommon pango seatd wayland wayland-protocols"
++PKG_DEPENDS_TARGET="toolchain cairo dbus libdisplay-info libdrm libinput libjpeg-turbo libxcb libxkbcommon pango seatd wayland wayland-protocols"
++
++# Without Mesa, the GL renderer uses the GBM and EGL of the vendor GLES driver (libMali on Amlogic)
++[ "${OPENGLES}" != "no" ] && PKG_DEPENDS_TARGET+=" ${OPENGLES}"
+ PKG_LONGDESC="Reference implementation of a Wayland compositor"
+ 
+ PKG_BUILD_FLAGS="-ndebug"
+@@ -26,14 +29,14 @@ PKG_MESON_OPTS_TARGET="-Dbackend-drm=true \
+                        -Dshell-desktop=true \
+                        -Dshell-lua=false \
+                        -Dshell-ivi=false \
+-                       -Dshell-kiosk=false \
++                       -Dshell-kiosk=true \
+                        -Ddesktop-shell-client-default="weston-desktop-shell" \
+                        -Dcolor-management-lcms=false \
+                        -Dimage-jpeg=true \
+                        -Dimage-webp=false \
+                        -Dtools=['terminal']
+                        -Ddemo-clients=false \
+-                       -Dsimple-clients=[] \
++                       -Dsimple-clients=['egl'] \
+                        -Dresize-pool=false \
+                        -Dtest-junit-xml=false \
+                        -Dtest-skip-is-failure=false \
+@@ -46,11 +49,24 @@ post_makeinstall_target() {
+ 
+   mkdir -p ${INSTALL}/usr/share/weston
+     cp ${PKG_DIR}/config/weston.ini ${INSTALL}/usr/share/weston
+-    find_file_path "splash/splash-2160.png" && cp ${FOUND_PATH} ${INSTALL}/usr/share/weston/libreelec-wallpaper-2160.png
++    # CoreELEC only ships a per-device 1080p splash (distributions/CoreELEC/splash/${DEVICE}/)
++    if find_file_path "splash/splash-2160.png" || find_file_path "splash/${DEVICE}/splash-1080.png"; then
++      cp ${FOUND_PATH} ${INSTALL}/usr/share/weston/libreelec-wallpaper-2160.png
++    fi
+ 
+   safe_remove ${INSTALL}/usr/share/wayland-sessions
+ }
+ 
+ post_install() {
+-  enable_service weston.service
++  if [ "${DISPLAYSERVER}" = "wl" ]; then
++    enable_service weston.service
++  else
++    # Weston runs next to Kodi instead of hosting it, so start it on demand with: systemctl start weston
++    # Only one of them can be DRM master, and seatd hands Weston the DRM and input devices.
++    sed -e "/^Alias=display-manager.service/d" \
++        -e "s/^After=multi-user.target$/After=multi-user.target seatd.service\nWants=seatd.service\nConflicts=kodi.service/" \
++        -i ${INSTALL}/usr/lib/systemd/system/weston.service
++    # Kodi is not a Wayland client here, so do not offer it as a launcher
++    sed -e "/^\[launcher\]$/{N;N;/kodi/d}" -i ${INSTALL}/usr/share/weston/weston.ini
++  fi
+ }
+diff --git a/packages/wayland/weston/patches/0001-Allow-libdisplay-info-0.4.0.patch b/packages/wayland/weston/patches/0001-Allow-libdisplay-info-0.4.0.patch
+new file mode 100644
+index 0000000000..dcdb12bfd3
+--- /dev/null
++++ b/packages/wayland/weston/patches/0001-Allow-libdisplay-info-0.4.0.patch
+@@ -0,0 +1,27 @@
++From fdde71ef53fa0cc761364ca075a8f68f93033b26 Mon Sep 17 00:00:00 2001
++From: Tom Pollard <tom.pollard@codethink.co.uk>
++Date: Tue, 28 Jul 2026 10:51:27 +0100
++Subject: [PATCH] Allow libdisplay-info 0.4.0
++
++Signed-off-by: Tom Pollard <tom.pollard@codethink.co.uk>
++(cherry picked from commit 54cd5c3354c618815addd7e1d82fc66247099136)
++---
++ meson.build | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++diff --git a/meson.build b/meson.build
++index e629dfe7f3..baa1ec6293 100644
++--- a/meson.build
+++++ b/meson.build
++@@ -179,7 +179,7 @@ endif
++ 
++ dep_libdisplay_info = dependency(
++ 	'libdisplay-info',
++-	version: ['>= 0.2.0', '< 0.4.0'],
+++	version: ['>= 0.2.0', '< 0.5.0'],
++ 	fallback: ['display-info', 'di_dep'],
++ 	default_options: [
++ 		'werror=false',
++-- 
++GitLab
++
+diff --git a/packages/wayland/weston/patches/0002-backend-drm-ensure-that-the-color_format_mask-is-never-empty.patch b/packages/wayland/weston/patches/0002-backend-drm-ensure-that-the-color_format_mask-is-never-empty.patch
+new file mode 100644
+index 0000000000..9729067b88
+--- /dev/null
++++ b/packages/wayland/weston/patches/0002-backend-drm-ensure-that-the-color_format_mask-is-never-empty.patch
+@@ -0,0 +1,38 @@
++From 1abc394f52cea74c1489366d6e35a3ac6d0e74a6 Mon Sep 17 00:00:00 2001
++From: Michael Olbrich <m.olbrich@pengutronix.de>
++Date: Mon, 28 Sep 2026 11:56:34 +0200
++Subject: [PATCH] backend-drm: ensure that the color_format_mask is never empty
++
++wdrm_color_format_from_output() relies on a non-zero color_format_mask for all
++heads and will abort otherwise. The color_format_mask can be zero when a display
++is unpluged. Most of the time, this is not a problem, because the output is
++disabled immediately. But sometimes one last frame is rendered after the hotplug
++event and before the output is disabled and the assertion in
++wdrm_color_format_from_output() is triggert.
++
++Most code paths already ensure that at least WESTON_COLOR_FORMAT_AUTO is used.
++Do the same thing when no EDID is available, or the EDID cannot be parsed. That
++way, the color_format_mask of the output always contains
++WESTON_COLOR_FORMAT_AUTO and the assertion is not triggert.
++
++Signed-off-by: Michael Olbrich <m.olbrich@pengutronix.de>
++(cherry picked from commit 1abc394f52cea74c1489366d6e35a3ac6d0e74a6)
++---
++ libweston/backend-drm/modes.c | 1 +
++ 1 file changed, 1 insertion(+)
++
++diff --git a/libweston/backend-drm/modes.c b/libweston/backend-drm/modes.c
++index f79b484fc8..99604c5253 100644
++--- a/libweston/backend-drm/modes.c
+++++ b/libweston/backend-drm/modes.c
++@@ -371,6 +371,7 @@ drm_head_info_from_edid(struct drm_head_info *dhi,
++ 		memset(dhi, 0, sizeof(*dhi));
++ 		dhi->eotf_mask = WESTON_EOTF_MODE_SDR;
++ 		dhi->colorimetry_mask = WESTON_COLORIMETRY_MODE_DEFAULT;
+++		dhi->color_format_mask = WESTON_COLOR_FORMAT_AUTO;
++ 		return NULL;
++ 	}
++ 
++-- 
++GitLab
++
+diff --git a/packages/wayland/weston/patches/0003-frontend-raise-the-default-max-client-buffer-size.patch b/packages/wayland/weston/patches/0003-frontend-raise-the-default-max-client-buffer-size.patch
+new file mode 100644
+index 0000000000..914a609a2a
+--- /dev/null
++++ b/packages/wayland/weston/patches/0003-frontend-raise-the-default-max-client-buffer-size.patch
+@@ -0,0 +1,41 @@
++Subject: [PATCH] frontend: raise the default maximum client connection buffer size
++
++libwayland >= 1.23 limits each client connection buffer to 4096 bytes unless
++the compositor raises it with wl_display_set_default_max_buffer_size(). When
++the events queued for a client do not fit, libwayland logs "Data too big for
++buffer" and disconnects the client. A client that stops reading for a moment
++while input events keep arriving (e.g. a Qt application rendering a frame)
++is killed with "The Wayland connection broke".
++
++Allow the buffers to grow up to 1 MiB. Weston 16.0.0 and upstream main do not
++set this, so this is a local patch.
++---
++ frontend/main.c | 10 ++++++++++
++ 1 file changed, 10 insertions(+)
++
++--- a/frontend/main.c
+++++ b/frontend/main.c
++@@ -42,6 +42,7 @@
++ #include <sys/wait.h>
++ #include <sys/socket.h>
++ #include <libinput.h>
+++#include <wayland-version.h>
++ #include <libevdev/libevdev.h>
++ #include <linux/input.h>
++ #include <sys/time.h>
++@@ -5354,6 +5355,15 @@
++ 		goto out_display;
++ 	}
++ 
+++#if WAYLAND_VERSION_MAJOR > 1 || WAYLAND_VERSION_MINOR >= 23
+++	/* libwayland bounds each client connection buffer to 4 KiB by default,
+++	 * and disconnects a client as soon as the events queued for it no
+++	 * longer fit. Let the buffers grow so a client that is busy for a
+++	 * moment (e.g. while a flood of input events arrives) is not
+++	 * disconnected. */
+++	wl_display_set_default_max_buffer_size(display, 1024 * 1024);
+++#endif
+++
++ 	loop = wl_display_get_event_loop(display);
++ 	signals[0] = wl_event_loop_add_signal(loop, SIGTERM, on_term_signal,
++ 					      display);
+diff --git a/packages/wayland/weston/system.d/weston.service b/packages/wayland/weston/system.d/weston.service
+index a776af3dfc..ac0be6df1e 100644
+--- a/packages/wayland/weston/system.d/weston.service
++++ b/packages/wayland/weston/system.d/weston.service
+@@ -9,7 +9,7 @@ Environment=HOME=/storage
+ Environment=XDG_RUNTIME_DIR=/var/run/0-runtime-dir
+ WorkingDirectory=/storage
+ ExecStartPre=-/usr/lib/weston/weston-config
+-ExecStart=/usr/bin/weston --tty=1 --log=/var/log/weston.log
++ExecStart=/usr/bin/weston --backend=drm --log=/var/log/weston.log
+ Restart=always
+ RestartSec=10
+ 
+diff --git a/projects/Amlogic-ce/devices/Amlogic-no/options b/projects/Amlogic-ce/devices/Amlogic-no/options
+index da78345169..e3a9828646 100644
+--- a/projects/Amlogic-ce/devices/Amlogic-no/options
++++ b/projects/Amlogic-ce/devices/Amlogic-no/options
+@@ -90,6 +90,9 @@
+   # Displayserver to use (x11 / no)
+     DISPLAYSERVER="no"
+ 
++  # Build the Weston Wayland compositor next to Kodi, without making it the display server (yes / no)
++    WESTON_SUPPORT="yes"
++
+   # Windowmanager to use (fluxbox / none)
+     WINDOWMANAGER="none"
+ 
+diff --git a/projects/Amlogic-ce/packages/opengl-meson/package.mk b/projects/Amlogic-ce/packages/opengl-meson/package.mk
+index cafc925206..42f057dd23 100644
+--- a/projects/Amlogic-ce/packages/opengl-meson/package.mk
++++ b/projects/Amlogic-ce/packages/opengl-meson/package.mk
+@@ -39,6 +39,11 @@ makeinstall_target() {
+     ln -sf /usr/lib/libMali.so ${INSTALL}/usr/lib/libGLESv3.so.3
+     ln -sf /usr/lib/libMali.so ${INSTALL}/usr/lib/libGLESv3.so.3.0
+     ln -sf /usr/lib/libMali.so ${INSTALL}/usr/lib/libGLESv3.so.3.0.0
++    # libMali exports its own wl_egl_window_* whose struct layout differs from wayland's libwayland-egl,
++    # so wayland windows passed to its eglCreateWindowSurface must come from libMali too.
++    # The wayland package skips installing its libwayland-egl when OPENGLES=opengl-meson.
++    ln -sf /usr/lib/libMali.so ${INSTALL}/usr/lib/libwayland-egl.so
++    ln -sf /usr/lib/libMali.so ${INSTALL}/usr/lib/libwayland-egl.so.1
+ 
+   mkdir -p ${INSTALL}/usr/sbin
+     cp ${PKG_DIR}/scripts/libmali-overlay-setup ${INSTALL}/usr/sbin
+@@ -55,6 +60,11 @@ makeinstall_target() {
+     cp -pr include/KHR ${SYSROOT_PREFIX}/usr/include
+   mkdir -p ${SYSROOT_PREFIX}/usr/lib/pkgconfig
+     cp -pr lib/pkgconfig/gbm/gbm.pc ${SYSROOT_PREFIX}/usr/lib/pkgconfig
++    # The blob's gbm.pc says 17.2.0, but its gbm.h and the dvalin and valhall r44p0 libraries match the
++    # Mesa 21.3 GBM API: gbm_bo_get_fd_for_plane, gbm_bo_get_handle_for_plane, gbm_bo_create_with_modifiers2,
++    # gbm_surface_create_with_modifiers2, gbm_bo_import(GBM_BO_IMPORT_FD_MODIFIER) and the rest of what
++    # weston's DRM backend and GL renderer call are all exported. Weston requires gbm >= 21.1.1.
++    sed -i "s/^Version:.*/Version: 21.3.0/" ${SYSROOT_PREFIX}/usr/lib/pkgconfig/gbm.pc
+     cp -pr lib/pkgconfig/egl.pc ${SYSROOT_PREFIX}/usr/lib/pkgconfig
+     cp -pr lib/pkgconfig/glesv2.pc ${SYSROOT_PREFIX}/usr/lib/pkgconfig
+   mkdir -p ${SYSROOT_PREFIX}/usr/lib
+-- 
+2.56.1
+
