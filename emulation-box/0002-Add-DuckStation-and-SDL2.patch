@@ -1,0 +1,2790 @@
+From ed110b403823794e0f9da6a16f572bc7d4d15b20 Mon Sep 17 00:00:00 2001
+From: Menno van der Graaf <mennovandergraaf@hotmail.com>
+Date: Fri, 27 Nov 2026 23:49:28 +0100
+Subject: [PATCH 2/3] Add DuckStation and SDL2
+
+---
+ .../emulation/duckstation/config/settings.ini |  65 ++
+ .../kodi/script.program.duckstation/addon.xml |  18 +
+ .../script.program.duckstation/default.py     |   9 +
+ packages/emulation/duckstation/package.mk     |  71 ++
+ ...NoGUI-Use-an-RGB8-surface-on-DRM-KMS.patch |  27 +
+ ...llow-overriding-the-default-ALSA-PCM.patch |  37 +
+ ...crash-on-breakpoint-add-trace-enable.patch |  58 ++
+ ...0004-GPU-HW-Fix-wrapped-image-writes.patch |  29 +
+ ...-Always-use-analog-mode-from-save-st.patch |  27 +
+ ...gsInterface-Fix-reversed-section-key.patch |  26 +
+ ...leSystem-Fix-DeleteDirectory-on-Unix.patch |  26 +
+ ...eset-downcount-when-head-is-resorted.patch |  57 ++
+ ...age-Fix-incorrect-CRC-16-computation.patch |  27 +
+ ...ix-jal-jalr-to-load-delayed-register.patch |  65 ++
+ ...-GPU-HW-Handle-palette-VRAM-wrapping.patch |  42 +
+ ...ional-memory-card-replug-on-load-sta.patch |  83 ++
+ ...ore-End-Mute-flag-for-noise-channels.patch |  38 +
+ ...x-possible-crash-in-save-state-selec.patch |  50 ++
+ ...-exit-menu-button-forwarding-to-game.patch |  26 +
+ ...-saving-of-list-options-e.g.-control.patch | 110 +++
+ ...0017-SPU-Fix-incorrect-envelope-rate.patch |  26 +
+ ...ingsInterface-Fix-file-leak-on-Linux.patch |  37 +
+ ...le-copy_image-on-newer-Mali-drivers-.patch |  41 +
+ .../duckstation/scripts/duckstation.sh        |  34 +
+ .../duckstation/system.d/duckstation.service  |  19 +
+ packages/multimedia/SDL2/package.mk           |  91 +++
+ .../Amlogic/0001-mali-fbdev-add-driver.patch  | 740 ++++++++++++++++++
+ .../0005-SDL2-2.28.1.odroidgoa-support.patch  | 290 +++++++
+ .../0006-KMSDRM-Also-rotate-the-cursor.patch  |  88 +++
+ ...d-missing-gbm_bo_get_offset-and-SDL_.patch |  45 ++
+ packages/virtual/image/package.mk             |   2 +
+ .../mediacenter/kodi/config/appliance.xml     |   8 +
+ .../packages/mediacenter/kodi/package.mk      |   6 +-
+ .../kodi/scripts/kodi-gamepad-buttonmap       | 156 ++++
+ .../udev.d/99-kodi-gamepad-buttonmap.rules    |   2 +
+ 35 files changed, 2475 insertions(+), 1 deletion(-)
+ create mode 100644 packages/emulation/duckstation/config/settings.ini
+ create mode 100644 packages/emulation/duckstation/kodi/script.program.duckstation/addon.xml
+ create mode 100644 packages/emulation/duckstation/kodi/script.program.duckstation/default.py
+ create mode 100644 packages/emulation/duckstation/package.mk
+ create mode 100644 packages/emulation/duckstation/patches/0001-NoGUI-Use-an-RGB8-surface-on-DRM-KMS.patch
+ create mode 100644 packages/emulation/duckstation/patches/0002-cubeb-Allow-overriding-the-default-ALSA-PCM.patch
+ create mode 100644 packages/emulation/duckstation/patches/0003-CPU-Fix-crash-on-breakpoint-add-trace-enable.patch
+ create mode 100644 packages/emulation/duckstation/patches/0004-GPU-HW-Fix-wrapped-image-writes.patch
+ create mode 100644 packages/emulation/duckstation/patches/0005-AnalogController-Always-use-analog-mode-from-save-st.patch
+ create mode 100644 packages/emulation/duckstation/patches/0006-LayeredSettingsInterface-Fix-reversed-section-key.patch
+ create mode 100644 packages/emulation/duckstation/patches/0007-FileSystem-Fix-DeleteDirectory-on-Unix.patch
+ create mode 100644 packages/emulation/duckstation/patches/0008-TimingEvents-Reset-downcount-when-head-is-resorted.patch
+ create mode 100644 packages/emulation/duckstation/patches/0009-CDImage-Fix-incorrect-CRC-16-computation.patch
+ create mode 100644 packages/emulation/duckstation/patches/0010-CPU-Recompiler-Fix-jal-jalr-to-load-delayed-register.patch
+ create mode 100644 packages/emulation/duckstation/patches/0011-GPU-HW-Handle-palette-VRAM-wrapping.patch
+ create mode 100644 packages/emulation/duckstation/patches/0012-Pad-Fix-unconditional-memory-card-replug-on-load-sta.patch
+ create mode 100644 packages/emulation/duckstation/patches/0013-SPU-Ignore-End-Mute-flag-for-noise-channels.patch
+ create mode 100644 packages/emulation/duckstation/patches/0014-ImGuiOverlays-Fix-possible-crash-in-save-state-selec.patch
+ create mode 100644 packages/emulation/duckstation/patches/0015-InputManager-Fix-exit-menu-button-forwarding-to-game.patch
+ create mode 100644 packages/emulation/duckstation/patches/0016-FullscreenUI-Fix-saving-of-list-options-e.g.-control.patch
+ create mode 100644 packages/emulation/duckstation/patches/0017-SPU-Fix-incorrect-envelope-rate.patch
+ create mode 100644 packages/emulation/duckstation/patches/0018-INISettingsInterface-Fix-file-leak-on-Linux.patch
+ create mode 100644 packages/emulation/duckstation/patches/0019-GL-Context-Disable-copy_image-on-newer-Mali-drivers-.patch
+ create mode 100755 packages/emulation/duckstation/scripts/duckstation.sh
+ create mode 100644 packages/emulation/duckstation/system.d/duckstation.service
+ create mode 100644 packages/multimedia/SDL2/package.mk
+ create mode 100644 packages/multimedia/SDL2/patches/Amlogic/0001-mali-fbdev-add-driver.patch
+ create mode 100644 packages/multimedia/SDL2/patches/OdroidGoAdvance/0005-SDL2-2.28.1.odroidgoa-support.patch
+ create mode 100644 packages/multimedia/SDL2/patches/OdroidGoAdvance/0006-KMSDRM-Also-rotate-the-cursor.patch
+ create mode 100644 packages/multimedia/SDL2/patches/Rockchip/0001-kmsdrm-Workaround-missing-gbm_bo_get_offset-and-SDL_.patch
+ create mode 100755 projects/Amlogic-ce/packages/mediacenter/kodi/scripts/kodi-gamepad-buttonmap
+ create mode 100644 projects/Amlogic-ce/packages/mediacenter/kodi/udev.d/99-kodi-gamepad-buttonmap.rules
+
+diff --git a/packages/emulation/duckstation/config/settings.ini b/packages/emulation/duckstation/config/settings.ini
+new file mode 100644
+index 0000000000..87d2609978
+--- /dev/null
++++ b/packages/emulation/duckstation/config/settings.ini
+@@ -0,0 +1,65 @@
++[Main]
++SettingsVersion = 3
++StartFullscreen = true
++
++[BIOS]
++SearchDirectory = /storage/roms/bios
++PathNTSCU = 
++PathNTSCJ = 
++PathPAL = 
++PatchTTYEnable = false
++PatchFastBoot = true
++
++[GameList]
++Paths = /storage/roms
++
++[Folders]
++# Copy cover images here once, named <serial>.jpg/png (e.g. covers/default from github.com/xlenore/psx-covers)
++Covers = /storage/roms/covers
++Textures = /storage/roms/textures
++
++[Pad1]
++Type = AnalogController
++Up = SDL-0/DPadUp
++Down = SDL-0/DPadDown
++Left = SDL-0/DPadLeft
++Right = SDL-0/DPadRight
++Select = SDL-0/Back
++Start = SDL-0/Start
++Triangle = SDL-0/Y
++Cross = SDL-0/A
++Square = SDL-0/X
++Circle = SDL-0/B
++L1 = SDL-0/LeftShoulder
++R1 = SDL-0/RightShoulder
++L2 = SDL-0/+LeftTrigger
++R2 = SDL-0/+RightTrigger
++L3 = SDL-0/LeftStick
++R3 = SDL-0/RightStick
++LLeft = SDL-0/-LeftX
++LRight = SDL-0/+LeftX
++LUp = SDL-0/-LeftY
++LDown = SDL-0/+LeftY
++RLeft = SDL-0/-RightX
++RRight = SDL-0/+RightX
++RUp = SDL-0/-RightY
++RDown = SDL-0/+RightY
++
++[Hotkeys]
++OpenPauseMenu = SDL-0/Guide
++
++[Logging]
++LogLevel = Error
++LogFilter = 
++LogToConsole = false
++LogToDebug = false
++LogToWindow = false
++LogToFile = false
++
++[Display]
++ShowFPS = true
++ShowSpeed = true
++
++[Audio]
++Backend = Cubeb
++Driver = alsa
+diff --git a/packages/emulation/duckstation/kodi/script.program.duckstation/addon.xml b/packages/emulation/duckstation/kodi/script.program.duckstation/addon.xml
+new file mode 100644
+index 0000000000..894b2fde4d
+--- /dev/null
++++ b/packages/emulation/duckstation/kodi/script.program.duckstation/addon.xml
+@@ -0,0 +1,18 @@
++<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
++<addon id="script.program.duckstation" name="DuckStation" version="1.0.0" provider-name="CoreELEC">
++  <requires>
++    <import addon="xbmc.python" version="3.0.0"/>
++  </requires>
++  <extension point="xbmc.python.script" library="default.py">
++    <provides>executable game</provides>
++  </extension>
++  <extension point="xbmc.addon.metadata">
++    <summary lang="en_GB">Launch the DuckStation PlayStation emulator</summary>
++    <description lang="en_GB">Closes Kodi and starts DuckStation. Kodi comes back when DuckStation is quit.</description>
++    <platform>linux</platform>
++    <license>GPL-2.0-or-later</license>
++    <assets>
++      <icon>icon.png</icon>
++    </assets>
++  </extension>
++</addon>
+diff --git a/packages/emulation/duckstation/kodi/script.program.duckstation/default.py b/packages/emulation/duckstation/kodi/script.program.duckstation/default.py
+new file mode 100644
+index 0000000000..e228ecc4a9
+--- /dev/null
++++ b/packages/emulation/duckstation/kodi/script.program.duckstation/default.py
+@@ -0,0 +1,9 @@
++# SPDX-License-Identifier: GPL-2.0-or-later
++
++import subprocess
++import xbmc
++
++# duckstation.service conflicts with kodi.service, so systemd stops Kodi (and this script) first.
++# --no-block only queues the job, otherwise Kodi's shutdown would wait for this script.
++xbmc.log("script.program.duckstation: starting duckstation.service", xbmc.LOGINFO)
++subprocess.call(["systemctl", "--no-block", "start", "duckstation.service"])
+diff --git a/packages/emulation/duckstation/package.mk b/packages/emulation/duckstation/package.mk
+new file mode 100644
+index 0000000000..f7f2734c9b
+--- /dev/null
++++ b/packages/emulation/duckstation/package.mk
+@@ -0,0 +1,71 @@
++# SPDX-License-Identifier: GPL-2.0-or-later
++# Copyright (C) 2021-2026 Shanti Gilbert (https://github.com/shantigilbert)
++# Copyright (C) 2026 Menno van der Graaf (https://github.com/mercotui)
++
++PKG_NAME="duckstation"
++PKG_VERSION="bfa792ddbff11c102521124f235ccb310cac6e6a"
++PKG_SHA256="c11858203f30038f616e6a5927686d9e00c8bbd369523609cabc89f57a8d7434"
++PKG_ARCH="aarch64"
++PKG_LICENSE="GPLv3"
++PKG_SITE="https://github.com/stenzek/duckstation"
++PKG_URL="https://github.com/stenzek/duckstation/archive/${PKG_VERSION}.tar.gz"
++PKG_DEPENDS_TARGET="toolchain SDL2 nasm:host ${OPENGLES} libevdev libdrm curl alsa-lib"
++PKG_SHORTDESC="Fast PlayStation 1 emulator for x86-64/AArch32/AArch64 "
++PKG_TOOLCHAIN="cmake"
++
++pre_configure_target() {
++  # The last GPL release with the DRM/KMS NoGUI frontend, which needs both DRMKMS and EVDEV
++  PKG_CMAKE_OPTS_TARGET+=" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
++                           -DCMAKE_BUILD_TYPE=Release \
++                           -DBUILD_SHARED_LIBS=OFF \
++                           -DBUILD_QT_FRONTEND=OFF \
++                           -DBUILD_NOGUI_FRONTEND=ON \
++                           -DUSE_X11=OFF \
++                           -DUSE_WAYLAND=OFF \
++                           -DUSE_DRMKMS=ON \
++                           -DUSE_EVDEV=ON \
++                           -DUSE_FBDEV=OFF \
++                           -DUSE_DBUS=OFF \
++                           -DUSE_SDL2=ON \
++                           -DENABLE_VULKAN=OFF \
++                           -DENABLE_DISCORD_PRESENCE=OFF \
++                           -DENABLE_CHEEVOS=ON"
++
++  export CXXFLAGS+=" -include cstdarg -include cstdint -include cstring -include cstdio -include limits"
++}
++
++makeinstall_target() {
++  mkdir -p ${INSTALL}/usr/bin \
++           ${INSTALL}/usr/lib/duckstation \
++           ${INSTALL}/usr/share/duckstation
++
++  # DuckStation resolves resources/, database/ and shaders/ relative to the
++  # real path of its executable (/proc/self/exe), so keep them together.
++  cp -rf ${PKG_BUILD}/.${TARGET_NAME}/bin/* ${INSTALL}/usr/lib/duckstation/
++  cp -rf ${PKG_DIR}/config/* ${INSTALL}/usr/lib/duckstation/
++  rm -rf ${INSTALL}/usr/lib/duckstation/common-tests
++
++  # A settings.ini next to the executable makes DuckStation switch to
++  # "portable mode" (user dir = read-only program dir), so keep the default
++  # config elsewhere. The launcher seeds /storage/.config/duckstation from it.
++  if [ -f ${INSTALL}/usr/lib/duckstation/settings.ini ]; then
++    mv ${INSTALL}/usr/lib/duckstation/settings.ini ${INSTALL}/usr/share/duckstation/settings.ini
++  fi
++  rm -f ${INSTALL}/usr/lib/duckstation/portable.txt
++
++  # BIOS lookup falls back to <program dir>/bios
++  rm -rf ${INSTALL}/usr/lib/duckstation/bios
++  ln -sf /storage/roms/bios ${INSTALL}/usr/lib/duckstation/bios
++
++  ln -sf ../lib/duckstation/duckstation-nogui ${INSTALL}/usr/bin/duckstation-nogui
++  install -m 0755 ${PKG_DIR}/scripts/duckstation.sh ${INSTALL}/usr/bin/duckstation.sh
++
++  # Kodi launcher add-on, enabled through addon-manifest.xml in the kodi package
++  mkdir -p ${INSTALL}/usr/share/kodi/addons
++  cp -r ${PKG_DIR}/kodi/script.program.duckstation ${INSTALL}/usr/share/kodi/addons/
++  cp ${PKG_BUILD}/data/resources/images/duck.png ${INSTALL}/usr/share/kodi/addons/script.program.duckstation/icon.png
++}
++
++post_install() {
++  enable_service duckstation.service
++}
+diff --git a/packages/emulation/duckstation/patches/0001-NoGUI-Use-an-RGB8-surface-on-DRM-KMS.patch b/packages/emulation/duckstation/patches/0001-NoGUI-Use-an-RGB8-surface-on-DRM-KMS.patch
+new file mode 100644
+index 0000000000..08d82b7f26
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0001-NoGUI-Use-an-RGB8-surface-on-DRM-KMS.patch
+@@ -0,0 +1,27 @@
++From 12904363a0cc0da0e3dc9812cf893caab227e830 Mon Sep 17 00:00:00 2001
++From: Menno van der Graaf <mennovandergraaf@hotmail.com>
++Date: Sat, 28 Nov 2026 01:57:11 +0100
++Subject: [PATCH 01/19] NoGUI: Use an RGB8 surface on DRM/KMS
++
++With SurfaceFormat::Auto, the wrong EGL config gets selected on the
++Amlogic libMali GBM driver. Request RGB8 explicitly.
++---
++ src/duckstation-nogui/vty_nogui_platform.cpp | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++diff --git a/src/duckstation-nogui/vty_nogui_platform.cpp b/src/duckstation-nogui/vty_nogui_platform.cpp
++index 3c394dab6..128747462 100644
++--- a/src/duckstation-nogui/vty_nogui_platform.cpp
+++++ b/src/duckstation-nogui/vty_nogui_platform.cpp
++@@ -77,7 +77,7 @@ std::optional<WindowInfo> VTYNoGUIPlatform::GetPlatformWindowInfo()
++   wi.surface_width = 0;
++   wi.surface_height = 0;
++   wi.surface_refresh_rate = 0.0f;
++-  wi.surface_format = WindowInfo::SurfaceFormat::Auto;
+++  wi.surface_format = WindowInfo::SurfaceFormat::RGB8;
++ 
++   const std::string fullscreen_mode = Host::GetStringSettingValue("GPU", "FullscreenMode", "");
++   if (!fullscreen_mode.empty())
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0002-cubeb-Allow-overriding-the-default-ALSA-PCM.patch b/packages/emulation/duckstation/patches/0002-cubeb-Allow-overriding-the-default-ALSA-PCM.patch
+new file mode 100644
+index 0000000000..b1535cfac0
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0002-cubeb-Allow-overriding-the-default-ALSA-PCM.patch
+@@ -0,0 +1,37 @@
++From efcc7801e2785d015b82ecea54f5be4128aed303 Mon Sep 17 00:00:00 2001
++From: Menno van der Graaf <mennovandergraaf@hotmail.com>
++Date: Sat, 28 Nov 2026 01:57:17 +0100
++Subject: [PATCH 02/19] cubeb: Allow overriding the default ALSA PCM
++
++cubeb always opens the ALSA "default" PCM, which might not be the
++desired output, so let CUBEB_ALSA_PCM choose another PCM, i.e. plug:hdmi
++---
++ dep/cubeb/src/cubeb_alsa.c | 5 ++++-
++ 1 file changed, 4 insertions(+), 1 deletion(-)
++
++diff --git a/dep/cubeb/src/cubeb_alsa.c b/dep/cubeb/src/cubeb_alsa.c
++index b1464d154..fbad8963c 100644
++--- a/dep/cubeb/src/cubeb_alsa.c
+++++ b/dep/cubeb/src/cubeb_alsa.c
++@@ -15,6 +15,7 @@
++ #include <dlfcn.h>
++ #include <limits.h>
++ #include <poll.h>
+++#include <stdlib.h>
++ #include <pthread.h>
++ #include <sys/time.h>
++ #include <unistd.h>
++@@ -69,7 +70,9 @@ LIBASOUND_API_VISIT(MAKE_TYPEDEF);
++ #define CUBEB_STREAM_MAX 16
++ #define CUBEB_WATCHDOG_MS 10000
++ 
++-#define CUBEB_ALSA_PCM_NAME "default"
+++/* CUBEB_ALSA_PCM overrides the PCM used when no output device is selected */
+++#define CUBEB_ALSA_PCM_NAME                                                    \
+++  (getenv("CUBEB_ALSA_PCM") ? getenv("CUBEB_ALSA_PCM") : "default")
++ 
++ #define ALSA_PA_PLUGIN "ALSA <-> PulseAudio PCM I/O Plugin"
++ 
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0003-CPU-Fix-crash-on-breakpoint-add-trace-enable.patch b/packages/emulation/duckstation/patches/0003-CPU-Fix-crash-on-breakpoint-add-trace-enable.patch
+new file mode 100644
+index 0000000000..1f4f79eaa7
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0003-CPU-Fix-crash-on-breakpoint-add-trace-enable.patch
+@@ -0,0 +1,58 @@
++From 98dee183b2c30c6e1a3c910c25572e35ed9557b9 Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Tue, 29 Aug 2023 17:17:57 +1000
++Subject: [PATCH 03/19] CPU: Fix crash on breakpoint add/trace enable
++
++(cherry picked from commit 92b1c21b8a5639b5c9d312c32daecce97b0c43c2)
++---
++ src/core/cpu_core.cpp | 3 ++-
++ src/core/system.cpp   | 6 ++++++
++ src/core/system.h     | 1 +
++ 3 files changed, 9 insertions(+), 1 deletion(-)
++
++diff --git a/src/core/cpu_core.cpp b/src/core/cpu_core.cpp
++index 4c10ad610..ef3d31b10 100644
++--- a/src/core/cpu_core.cpp
+++++ b/src/core/cpu_core.cpp
++@@ -1770,7 +1770,8 @@ void UpdateDebugDispatcherFlag()
++ 
++   Log_DevPrintf("%s debug dispatcher", use_debug_dispatcher ? "Now using" : "No longer using");
++   g_state.use_debug_dispatcher = use_debug_dispatcher;
++-  ExitExecution();
+++  if (System::IsExecuting())
+++    ExitExecution();
++ }
++ 
++ void ExitExecution()
++diff --git a/src/core/system.cpp b/src/core/system.cpp
++index f0e3c4330..f3fb0de4e 100644
++--- a/src/core/system.cpp
+++++ b/src/core/system.cpp
++@@ -259,6 +259,12 @@ bool System::IsValid()
++   return s_state == State::Running || s_state == State::Paused;
++ }
++ 
+++bool System::IsExecuting()
+++{
+++  DebugAssert(IsValid());
+++  return s_system_executing;
+++}
+++
++ bool System::IsStartupCancelled()
++ {
++   return s_startup_cancelled.load();
++diff --git a/src/core/system.h b/src/core/system.h
++index e51d94cc6..9ab1c9b73 100644
++--- a/src/core/system.h
+++++ b/src/core/system.h
++@@ -134,6 +134,7 @@ bool IsExecutionInterrupted();
++ bool IsPaused();
++ bool IsShutdown();
++ bool IsValid();
+++bool IsExecuting();
++ 
++ bool IsStartupCancelled();
++ void CancelPendingStartup();
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0004-GPU-HW-Fix-wrapped-image-writes.patch b/packages/emulation/duckstation/patches/0004-GPU-HW-Fix-wrapped-image-writes.patch
+new file mode 100644
+index 0000000000..3ccab9a85a
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0004-GPU-HW-Fix-wrapped-image-writes.patch
+@@ -0,0 +1,29 @@
++From 35d260925315e65c8092525d13ba8773656f8b4b Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Sun, 27 Aug 2023 16:19:49 +1000
++Subject: [PATCH 04/19] GPU/HW: Fix wrapped image writes
++
++(cherry picked from commit 39b8dcda6efbff74dcfe7951d98e283c1b75b258)
++---
++ src/core/gpu_hw.cpp | 5 +++--
++ 1 file changed, 3 insertions(+), 2 deletions(-)
++
++diff --git a/src/core/gpu_hw.cpp b/src/core/gpu_hw.cpp
++index b0a3f98ac..d5761a990 100644
++--- a/src/core/gpu_hw.cpp
+++++ b/src/core/gpu_hw.cpp
++@@ -1244,8 +1244,9 @@ void GPU_HW::FillVRAM(u32 x, u32 y, u32 width, u32 height, u32 color)
++ 
++ void GPU_HW::UpdateVRAM(u32 x, u32 y, u32 width, u32 height, const void* data, bool set_mask, bool check_mask)
++ {
++-  DebugAssert((x + width) <= VRAM_WIDTH && (y + height) <= VRAM_HEIGHT);
++-  IncludeVRAMDirtyRectangle(Common::Rectangle<u32>::FromExtents(x, y, width, height));
+++  const Common::Rectangle<u32> bounds = GetVRAMTransferBounds(x, y, width, height);
+++  DebugAssert(bounds.right <= VRAM_WIDTH && bounds.bottom <= VRAM_HEIGHT);
+++  IncludeVRAMDirtyRectangle(bounds);
++ 
++   if (check_mask)
++   {
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0005-AnalogController-Always-use-analog-mode-from-save-st.patch b/packages/emulation/duckstation/patches/0005-AnalogController-Always-use-analog-mode-from-save-st.patch
+new file mode 100644
+index 0000000000..a19083fdd6
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0005-AnalogController-Always-use-analog-mode-from-save-st.patch
+@@ -0,0 +1,27 @@
++From 022c415938e6c4910aefda9042911dab91e74e7e Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Thu, 31 Aug 2023 22:09:17 +1000
++Subject: [PATCH 05/19] AnalogController: Always use analog mode from save
++ state
++
++(cherry picked from commit 9439cf65a3708c034c92141a1bc834e33b80b49f)
++---
++ src/core/analog_controller.cpp | 2 --
++ 1 file changed, 2 deletions(-)
++
++diff --git a/src/core/analog_controller.cpp b/src/core/analog_controller.cpp
++index f34f14a2a..54ac010bb 100644
++--- a/src/core/analog_controller.cpp
+++++ b/src/core/analog_controller.cpp
++@@ -86,8 +86,6 @@ bool AnalogController::DoState(StateWrapper& sw, bool apply_input_state)
++   sw.DoEx(&button_state, 44, static_cast<u16>(0xFFFF));
++   if (apply_input_state)
++     m_button_state = button_state;
++-  else
++-    m_analog_mode = old_analog_mode;
++ 
++   sw.Do(&m_command);
++ 
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0006-LayeredSettingsInterface-Fix-reversed-section-key.patch b/packages/emulation/duckstation/patches/0006-LayeredSettingsInterface-Fix-reversed-section-key.patch
+new file mode 100644
+index 0000000000..f410ab2009
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0006-LayeredSettingsInterface-Fix-reversed-section-key.patch
+@@ -0,0 +1,26 @@
++From 577f006bbbcf3fc4f0f11dbca4b5e98de8b66ba4 Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Wed, 20 Sep 2023 16:55:44 +1000
++Subject: [PATCH 06/19] LayeredSettingsInterface: Fix reversed section/key
++
++(cherry picked from commit e63b2eec387f5b3429cc38fce93cc38f49a6134d)
++---
++ src/common/layered_settings_interface.cpp | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++diff --git a/src/common/layered_settings_interface.cpp b/src/common/layered_settings_interface.cpp
++index d56994985..ab981e85d 100644
++--- a/src/common/layered_settings_interface.cpp
+++++ b/src/common/layered_settings_interface.cpp
++@@ -140,7 +140,7 @@ bool LayeredSettingsInterface::ContainsValue(const char* section, const char* ke
++   {
++     if (SettingsInterface* sif = m_layers[layer]; sif != nullptr)
++     {
++-      if (sif->ContainsValue(key, section))
+++      if (sif->ContainsValue(section, key))
++         return true;
++     }
++   }
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0007-FileSystem-Fix-DeleteDirectory-on-Unix.patch b/packages/emulation/duckstation/patches/0007-FileSystem-Fix-DeleteDirectory-on-Unix.patch
+new file mode 100644
+index 0000000000..a75675515a
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0007-FileSystem-Fix-DeleteDirectory-on-Unix.patch
+@@ -0,0 +1,26 @@
++From 8986aded2136fdf93e5f53d34b3307652b69b4f9 Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Sat, 23 Sep 2023 22:15:11 +1000
++Subject: [PATCH 07/19] FileSystem: Fix DeleteDirectory() on Unix
++
++(cherry picked from commit 4d2c544ca90608416e0dfe03b31823d74a974f7c)
++---
++ src/common/file_system.cpp | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++diff --git a/src/common/file_system.cpp b/src/common/file_system.cpp
++index c83c31e07..afe7efa8d 100644
++--- a/src/common/file_system.cpp
+++++ b/src/common/file_system.cpp
++@@ -1838,7 +1838,7 @@ bool FileSystem::DeleteDirectory(const char* path)
++   if (stat(path, &sysStatData) != 0 || !S_ISDIR(sysStatData.st_mode))
++     return false;
++ 
++-  return (unlink(path) == 0);
+++  return (rmdir(path) == 0);
++ }
++ 
++ std::string FileSystem::GetProgramPath()
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0008-TimingEvents-Reset-downcount-when-head-is-resorted.patch b/packages/emulation/duckstation/patches/0008-TimingEvents-Reset-downcount-when-head-is-resorted.patch
+new file mode 100644
+index 0000000000..1756ea3421
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0008-TimingEvents-Reset-downcount-when-head-is-resorted.patch
+@@ -0,0 +1,57 @@
++From fecd69d6cbc6c05bc1ed7fdcb3b75be4444aac92 Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Sun, 15 Oct 2023 21:41:00 +1000
++Subject: [PATCH 08/19] TimingEvents: Reset downcount when head is resorted
++
++(cherry picked from commit f82d08e22356955e02aaa035dbf2842e49f9b8d4)
++---
++ src/core/timing_event.cpp | 13 ++++++++++++-
++ 1 file changed, 12 insertions(+), 1 deletion(-)
++
++diff --git a/src/core/timing_event.cpp b/src/core/timing_event.cpp
++index 80204cf67..845708e2c 100644
++--- a/src/core/timing_event.cpp
+++++ b/src/core/timing_event.cpp
++@@ -52,7 +52,8 @@ std::unique_ptr<TimingEvent> CreateTimingEvent(std::string name, TickCount perio
++ 
++ void UpdateCPUDowncount()
++ {
++-  CPU::g_state.downcount = CPU::HasPendingInterrupt() ? 0 : s_active_events_head->GetDowncount();
+++  const u32 event_downcount = s_active_events_head->GetDowncount();
+++  CPU::g_state.downcount = CPU::HasPendingInterrupt() ? 0 : event_downcount;
++ }
++ 
++ TimingEvent** GetHeadEventPtr()
++@@ -113,9 +114,14 @@ static void SortEvent(TimingEvent* event)
++ 
++     // unlink
++     if (event->prev)
+++    {
++       event->prev->next = event->next;
+++    }
++     else
+++    {
++       s_active_events_head = event->next;
+++      UpdateCPUDowncount();
+++    }
++     if (event->next)
++       event->next->prev = event->prev;
++     else
++@@ -128,9 +134,14 @@ static void SortEvent(TimingEvent* event)
++       event->prev = current->prev;
++ 
++       if (current->prev)
+++      {
++         current->prev->next = event;
+++      }
++       else
+++      {
++         s_active_events_head = event;
+++        UpdateCPUDowncount();
+++      }
++ 
++       current->prev = event;
++     }
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0009-CDImage-Fix-incorrect-CRC-16-computation.patch b/packages/emulation/duckstation/patches/0009-CDImage-Fix-incorrect-CRC-16-computation.patch
+new file mode 100644
+index 0000000000..4b9432aac8
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0009-CDImage-Fix-incorrect-CRC-16-computation.patch
+@@ -0,0 +1,27 @@
++From 0a8c6566f7d610d8c551abf933fafa10d7cfa196 Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Sun, 5 Nov 2023 20:58:37 +1000
++Subject: [PATCH 09/19] CDImage: Fix incorrect CRC-16 computation
++
++(cherry picked from commit ee3c7700829c2c20283aa300dc70c48a03163a92)
++---
++ src/util/cd_image.cpp | 3 ++-
++ 1 file changed, 2 insertions(+), 1 deletion(-)
++
++diff --git a/src/util/cd_image.cpp b/src/util/cd_image.cpp
++index 81d1821c3..6d0feeec8 100644
++--- a/src/util/cd_image.cpp
+++++ b/src/util/cd_image.cpp
++@@ -507,7 +507,8 @@ u16 CDImage::SubChannelQ::ComputeCRC(const Data& data)
++   for (u32 i = 0; i < 10; i++)
++     value = crc16_table[(value >> 8) ^ data[i]] ^ (value << 8);
++ 
++-  return ~(value >> 8) | (~(value) << 8);
+++  value = ~value;
+++  return (value >> 8) | (value << 8);
++ }
++ 
++ bool CDImage::SubChannelQ::IsCRCValid() const
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0010-CPU-Recompiler-Fix-jal-jalr-to-load-delayed-register.patch b/packages/emulation/duckstation/patches/0010-CPU-Recompiler-Fix-jal-jalr-to-load-delayed-register.patch
+new file mode 100644
+index 0000000000..4685ca5c2d
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0010-CPU-Recompiler-Fix-jal-jalr-to-load-delayed-register.patch
+@@ -0,0 +1,65 @@
++From d7451decf1d09a15873bbc6ba47dd644eed394af Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Fri, 15 Dec 2023 21:46:23 +1000
++Subject: [PATCH 10/19] CPU/Recompiler: Fix jal/jalr to load delayed register
++
++NewRec already handled this correctly.
++
++(cherry picked from commit aa658047f648ef7d1a6ad5aa966c0b72c285a911)
++---
++ src/core/cpu_recompiler_code_generator.cpp |  2 ++
++ src/core/cpu_recompiler_register_cache.cpp | 10 ++++++++++
++ src/core/cpu_recompiler_register_cache.h   |  3 +++
++ 3 files changed, 15 insertions(+)
++
++diff --git a/src/core/cpu_recompiler_code_generator.cpp b/src/core/cpu_recompiler_code_generator.cpp
++index 20f275df4..a3d01b1e8 100644
++--- a/src/core/cpu_recompiler_code_generator.cpp
+++++ b/src/core/cpu_recompiler_code_generator.cpp
++@@ -2281,6 +2281,8 @@ bool CodeGenerator::Compile_Branch(const CodeBlockInstruction& cbi)
++ 
++       // now invalidate lr because it was possibly written in the branch
++       m_register_cache.InvalidateGuestRegister(lr_reg);
+++      if (m_register_cache.GetLoadDelayRegister() == lr_reg)
+++        m_register_cache.CancelLoadDelay();
++     }
++ 
++     // we don't need to test the address of constant branches unless they're definitely misaligned, which would be
++diff --git a/src/core/cpu_recompiler_register_cache.cpp b/src/core/cpu_recompiler_register_cache.cpp
++index d6ff9baec..b8f6c769a 100644
++--- a/src/core/cpu_recompiler_register_cache.cpp
+++++ b/src/core/cpu_recompiler_register_cache.cpp
++@@ -753,6 +753,16 @@ void RegisterCache::UpdateLoadDelay()
++   }
++ }
++ 
+++void RegisterCache::CancelLoadDelay()
+++{
+++  if (m_state.load_delay_register == Reg::count)
+++    return;
+++
+++  Log_DebugPrintf("Cancelling load delay of register %s", GetRegName(m_state.load_delay_register));
+++  m_state.load_delay_register = Reg::count;
+++  m_state.load_delay_value.ReleaseAndClear();
+++}
+++
++ void RegisterCache::WriteLoadDelayToCPU(bool clear)
++ {
++   // There shouldn't be a flush at the same time as there's a new load delay.
++diff --git a/src/core/cpu_recompiler_register_cache.h b/src/core/cpu_recompiler_register_cache.h
++index 2fd064d64..25dba8ed0 100644
++--- a/src/core/cpu_recompiler_register_cache.h
+++++ b/src/core/cpu_recompiler_register_cache.h
++@@ -331,6 +331,9 @@ public:
++   /// Moves load delay to the next load delay, and writes any previous load delay to the destination register.
++   void UpdateLoadDelay();
++ 
+++  /// Cancels any present load delay.
+++  void CancelLoadDelay();
+++
++   /// Writes the load delay to the CPU structure, so it is synced up with the interpreter.
++   void WriteLoadDelayToCPU(bool clear);
++ 
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0011-GPU-HW-Handle-palette-VRAM-wrapping.patch b/packages/emulation/duckstation/patches/0011-GPU-HW-Handle-palette-VRAM-wrapping.patch
+new file mode 100644
+index 0000000000..c2cbf59a9c
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0011-GPU-HW-Handle-palette-VRAM-wrapping.patch
+@@ -0,0 +1,42 @@
++From 0093fd755eed964405d450db683bb93e32a987f3 Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Sat, 13 Jan 2024 13:54:49 +1000
++Subject: [PATCH 11/19] GPU/HW: Handle palette VRAM wrapping
++
++Fixes block colours in The Next Tetris.
++
++(cherry picked from commit e86cf51a48f81c465fb55de0db98e20aa554e9ec)
++---
++ src/core/gpu_hw_shadergen.cpp | 7 ++++---
++ 1 file changed, 4 insertions(+), 3 deletions(-)
++
++diff --git a/src/core/gpu_hw_shadergen.cpp b/src/core/gpu_hw_shadergen.cpp
++index cf0103d22..71b8a0e78 100644
++--- a/src/core/gpu_hw_shadergen.cpp
+++++ b/src/core/gpu_hw_shadergen.cpp
++@@ -129,9 +129,10 @@ std::string GPU_HW_ShaderGen::GenerateBatchVertexShader(bool textured)
++                     float((a_texcoord >> 16) * RESOLUTION_SCALE));
++ 
++     // base_x,base_y,palette_x,palette_y
+++    // Palette X is scaled in fragment shader, since it can wrap.
++     v_texpage.x = (a_texpage & 15u) * 64u * RESOLUTION_SCALE;
++     v_texpage.y = ((a_texpage >> 4) & 1u) * 256u * RESOLUTION_SCALE;
++-    v_texpage.z = ((a_texpage >> 16) & 63u) * 16u * RESOLUTION_SCALE;
+++    v_texpage.z = ((a_texpage >> 16) & 63u) * 16u;
++     v_texpage.w = ((a_texpage >> 22) & 511u) * RESOLUTION_SCALE;
++ 
++     #if UV_LIMITS
++@@ -747,8 +748,8 @@ float4 SampleFromVRAM(uint4 texpage, float2 coords)
++       uint palette_index = (vram_value >> (subpixel * 8u)) & 0xFFu;
++     #endif
++ 
++-    // sample palette
++-    uint2 palette_icoord = uint2(texpage.z + (palette_index * RESOLUTION_SCALE), texpage.w);
+++    // sample palette. can wrap in X direction
+++    uint2 palette_icoord = uint2(((texpage.z + palette_index) & 0x3FFu) * RESOLUTION_SCALE, texpage.w);
++     return SAMPLE_TEXTURE(samp0, float2(palette_icoord) * RCP_VRAM_SIZE);
++   #else
++     // Direct texturing. Render-to-texture effects. Use upscaled coordinates.
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0012-Pad-Fix-unconditional-memory-card-replug-on-load-sta.patch b/packages/emulation/duckstation/patches/0012-Pad-Fix-unconditional-memory-card-replug-on-load-sta.patch
+new file mode 100644
+index 0000000000..352dbf5479
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0012-Pad-Fix-unconditional-memory-card-replug-on-load-sta.patch
+@@ -0,0 +1,83 @@
++From b92f34d32cb0fefafa52279dcef8fda04f59e033 Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Fri, 29 Mar 2024 12:34:42 +1000
++Subject: [PATCH 12/19] Pad: Fix unconditional memory card replug on load state
++
++(cherry picked from commit c41563c7dc013720b2f06cd254534218ee44eb8e)
++---
++ src/core/memory_card.cpp | 13 +++++++++++++
++ src/core/memory_card.h   |  1 +
++ src/core/pad.cpp         | 10 ++++------
++ 3 files changed, 18 insertions(+), 6 deletions(-)
++
++diff --git a/src/core/memory_card.cpp b/src/core/memory_card.cpp
++index 28aeda4b2..b6021bec0 100644
++--- a/src/core/memory_card.cpp
+++++ b/src/core/memory_card.cpp
++@@ -72,6 +72,19 @@ bool MemoryCard::DoState(StateWrapper& sw)
++   return !sw.HasError();
++ }
++ 
+++void MemoryCard::CopyState(const MemoryCard* src)
+++{
+++  DebugAssert(m_data == src->m_data);
+++
+++  m_state = src->m_state;
+++  m_FLAG.bits = src->m_FLAG.bits;
+++  m_address = src->m_address;
+++  m_sector_offset = src->m_sector_offset;
+++  m_checksum = src->m_checksum;
+++  m_last_byte = src->m_last_byte;
+++  m_changed = src->m_changed;
+++}
+++
++ void MemoryCard::ResetTransferState()
++ {
++   m_state = State::Idle;
++diff --git a/src/core/memory_card.h b/src/core/memory_card.h
++index 4f4130163..492dcdd8c 100644
++--- a/src/core/memory_card.h
+++++ b/src/core/memory_card.h
++@@ -32,6 +32,7 @@ public:
++ 
++   void Reset();
++   bool DoState(StateWrapper& sw);
+++  void CopyState(const MemoryCard* src);
++ 
++   void ResetTransferState();
++   bool Transfer(const u8 data_in, u8* data_out);
++diff --git a/src/core/pad.cpp b/src/core/pad.cpp
++index 9502d4ed0..e145bbc76 100644
++--- a/src/core/pad.cpp
+++++ b/src/core/pad.cpp
++@@ -263,8 +263,6 @@ bool Pad::DoStateMemcard(StateWrapper& sw, u32 i, bool is_memory_state)
++   }
++ 
++   MemoryCard* card_ptr = s_memory_cards[i].get();
++-  std::unique_ptr<MemoryCard> card_from_state;
++-
++   if (card_present_in_state)
++   {
++     if (sw.IsReading() && !g_settings.load_devices_from_save_states)
++@@ -282,14 +280,14 @@ bool Pad::DoStateMemcard(StateWrapper& sw, u32 i, bool is_memory_state)
++   if (sw.IsWriting())
++     return true; // all done as far as writes concerned.
++ 
++-  if (card_from_state)
+++  if (card_ptr != s_memory_cards[i].get())
++   {
++     if (s_memory_cards[i])
++     {
++-      if (s_memory_cards[i]->GetData() == card_from_state->GetData())
+++      if (s_memory_cards[i]->GetData() == card_ptr->GetData())
++       {
++-        card_from_state->SetFilename(s_memory_cards[i]->GetFilename());
++-        s_memory_cards[i] = std::move(card_from_state);
+++        Log_DevPrintf("Card %u data matches, copying state", i + 1u);
+++        s_memory_cards[i]->CopyState(card_ptr);
++       }
++       else
++       {
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0013-SPU-Ignore-End-Mute-flag-for-noise-channels.patch b/packages/emulation/duckstation/patches/0013-SPU-Ignore-End-Mute-flag-for-noise-channels.patch
+new file mode 100644
+index 0000000000..90d38b539b
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0013-SPU-Ignore-End-Mute-flag-for-noise-channels.patch
+@@ -0,0 +1,38 @@
++From f435db6074f08127c4853d9d2de526d94bd419be Mon Sep 17 00:00:00 2001
++From: Menno van der Graaf <mennovandergraaf@hotmail.com>
++Date: Sun, 6 Dec 2026 22:33:26 +0100
++Subject: [PATCH 13/19] SPU: Ignore End+Mute flag for noise channels
++
++Fixes the noise effects cutting out too early in Motor Toon Grand Prix.
++
++(backported from commit f9f9447013af71920a1826901f50e7d09505d8a7, fix hunk only)
++---
++ src/core/spu.cpp | 12 ++++++++++--
++ 1 file changed, 10 insertions(+), 2 deletions(-)
++
++diff --git a/src/core/spu.cpp b/src/core/spu.cpp
++index 31dd26b28..ce04dd8aa 100644
++--- a/src/core/spu.cpp
+++++ b/src/core/spu.cpp
++@@ -1998,8 +1998,16 @@ ALWAYS_INLINE_RELEASE std::tuple<s32, s32> SPU::SampleVoice(u32 voice_index)
++ 
++       if (!voice.current_block_flags.loop_repeat)
++       {
++-        Log_TracePrintf("Voice %u loop end+mute @ 0x%08X", voice_index, ZeroExtend32(voice.current_address));
++-        voice.ForceOff();
+++        // End+Mute flags are ignored when noise is enabled. ADPCM data is still decoded.
+++        if (!IsVoiceNoiseEnabled(voice_index))
+++        {
+++          Log_TracePrintf("Voice %u loop end+mute @ 0x%08X", voice_index, ZeroExtend32(voice.current_address));
+++          voice.ForceOff();
+++        }
+++        else
+++        {
+++          Log_TracePrintf("IGNORING voice %u loop end+mute @ 0x%08X", voice_index, ZeroExtend32(voice.current_address));
+++        }
++       }
++       else
++       {
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0014-ImGuiOverlays-Fix-possible-crash-in-save-state-selec.patch b/packages/emulation/duckstation/patches/0014-ImGuiOverlays-Fix-possible-crash-in-save-state-selec.patch
+new file mode 100644
+index 0000000000..8b3d2c0f41
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0014-ImGuiOverlays-Fix-possible-crash-in-save-state-selec.patch
+@@ -0,0 +1,50 @@
++From d98d7293865caf9574dec1a827c8c63989aac2b4 Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Thu, 18 Apr 2024 00:40:31 +1000
++Subject: [PATCH 14/19] ImGuiOverlays: Fix possible crash in save state
++ selector
++
++(cherry picked from commit f6668169435184a7b1ab2f5bfecc2ea2cc39f6f1)
++---
++ src/core/imgui_overlays.cpp | 25 +++++++++++++------------
++ 1 file changed, 13 insertions(+), 12 deletions(-)
++
++diff --git a/src/core/imgui_overlays.cpp b/src/core/imgui_overlays.cpp
++index c95013c34..fc69c2906 100644
++--- a/src/core/imgui_overlays.cpp
+++++ b/src/core/imgui_overlays.cpp
++@@ -841,18 +841,19 @@ void SaveStateSelectorUI::Draw()
++                         ImGuiWindowFlags_NoScrollbar);
++     {
++       ImGui::SetCursorPosX(padding);
++-      ImGui::BeginTable("table", 2);
++-
++-      ImGui::TableNextColumn();
++-      ImGui::TextUnformatted(s_load_legend.c_str());
++-      ImGui::TableNextColumn();
++-      ImGui::TextUnformatted(s_prev_legend.c_str());
++-      ImGui::TableNextColumn();
++-      ImGui::TextUnformatted(s_save_legend.c_str());
++-      ImGui::TableNextColumn();
++-      ImGui::TextUnformatted(s_next_legend.c_str());
++-
++-      ImGui::EndTable();
+++      if (ImGui::BeginTable("table", 2))
+++      {
+++        ImGui::TableNextColumn();
+++        ImGui::TextUnformatted(s_load_legend.c_str());
+++        ImGui::TableNextColumn();
+++        ImGui::TextUnformatted(s_prev_legend.c_str());
+++        ImGui::TableNextColumn();
+++        ImGui::TextUnformatted(s_save_legend.c_str());
+++        ImGui::TableNextColumn();
+++        ImGui::TextUnformatted(s_next_legend.c_str());
+++
+++        ImGui::EndTable();
+++      }
++     }
++     ImGui::EndChild();
++   }
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0015-InputManager-Fix-exit-menu-button-forwarding-to-game.patch b/packages/emulation/duckstation/patches/0015-InputManager-Fix-exit-menu-button-forwarding-to-game.patch
+new file mode 100644
+index 0000000000..8620128791
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0015-InputManager-Fix-exit-menu-button-forwarding-to-game.patch
+@@ -0,0 +1,26 @@
++From 1b6dfcfcaff63a4bfac3bbfe142ff6fa5a80951a Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Fri, 24 May 2024 22:52:13 +1000
++Subject: [PATCH 15/19] InputManager: Fix exit menu button forwarding to game
++
++(cherry picked from commit a7f2ad37de936d68e8881aa6878e91ed213d228a)
++---
++ src/util/input_manager.cpp | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++diff --git a/src/util/input_manager.cpp b/src/util/input_manager.cpp
++index 5e48982b0..687efcff3 100644
++--- a/src/util/input_manager.cpp
+++++ b/src/util/input_manager.cpp
++@@ -849,7 +849,7 @@ bool InputManager::InvokeEvents(InputBindingKey key, float value, GenericInputBi
++       // and 0 on release (when the full state changes).
++       if (IsAxisHandler(binding->handler))
++       {
++-        if (value_to_pass >= 0.0f)
+++        if (value_to_pass >= 0.0f && (!skip_button_handlers || value_to_pass == 0.0f))
++           std::get<InputAxisEventHandler>(binding->handler)(value_to_pass);
++       }
++       else if (binding->num_keys >= min_num_keys)
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0016-FullscreenUI-Fix-saving-of-list-options-e.g.-control.patch b/packages/emulation/duckstation/patches/0016-FullscreenUI-Fix-saving-of-list-options-e.g.-control.patch
+new file mode 100644
+index 0000000000..b24abc9a26
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0016-FullscreenUI-Fix-saving-of-list-options-e.g.-control.patch
+@@ -0,0 +1,110 @@
++From 410eb3a6e767d49a1fd56ff439c6ae1922b176eb Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Tue, 13 Aug 2024 15:51:56 +1000
++Subject: [PATCH 16/19] FullscreenUI: Fix saving of list options (e.g.
++ controller settings)
++
++(cherry picked from commit f99d5ff39da01f6e5a3d31df5e7224f7e22932c0)
++---
++ src/core/fullscreen_ui.cpp | 56 ++++++++++++++++++++------------------
++ 1 file changed, 29 insertions(+), 27 deletions(-)
++
++diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
++index e6a3be796..0e195f037 100644
++--- a/src/core/fullscreen_ui.cpp
+++++ b/src/core/fullscreen_ui.cpp
++@@ -1567,7 +1567,8 @@ void FullscreenUI::DrawIntListSetting(SettingsInterface* bsi, const char* title,
++     for (size_t i = 0; i < option_count; i++)
++       cd_options.emplace_back(options[i], (i == static_cast<size_t>(index)));
++     OpenChoiceDialog(title, false, std::move(cd_options),
++-                     [game_settings, section, key, option_offset](s32 index, const std::string& title, bool checked) {
+++                     [game_settings, section = TinyString(section), key = TinyString(key),
+++                      option_offset](s32 index, const std::string& title, bool checked) {
++                        if (index >= 0)
++                        {
++                          auto lock = Host::GetSettingsLock();
++@@ -2184,30 +2185,30 @@ void FullscreenUI::DrawEnumSetting(SettingsInterface* bsi, const char* title, co
++     for (u32 i = 0; i < static_cast<u32>(option_count); i++)
++       cd_options.emplace_back(to_display_string_function(static_cast<DataType>(i)),
++                               (typed_value.has_value() && i == static_cast<u32>(typed_value.value())));
++-    OpenChoiceDialog(
++-      title, false, std::move(cd_options),
++-      [section, key, to_string_function, game_settings](s32 index, const std::string& title, bool checked) {
++-        if (index >= 0)
++-        {
++-          auto lock = Host::GetSettingsLock();
++-          SettingsInterface* bsi = GetEditingSettingsInterface(game_settings);
++-          if (game_settings)
++-          {
++-            if (index == 0)
++-              bsi->DeleteValue(section, key);
++-            else
++-              bsi->SetStringValue(section, key, to_string_function(static_cast<DataType>(index - 1)));
++-          }
++-          else
++-          {
++-            bsi->SetStringValue(section, key, to_string_function(static_cast<DataType>(index)));
++-          }
+++    OpenChoiceDialog(title, false, std::move(cd_options),
+++                     [section = TinyString(section), key = TinyString(key), to_string_function,
+++                      game_settings](s32 index, const std::string& title, bool checked) {
+++                       if (index >= 0)
+++                       {
+++                         auto lock = Host::GetSettingsLock();
+++                         SettingsInterface* bsi = GetEditingSettingsInterface(game_settings);
+++                         if (game_settings)
+++                         {
+++                           if (index == 0)
+++                             bsi->DeleteValue(section, key);
+++                           else
+++                             bsi->SetStringValue(section, key, to_string_function(static_cast<DataType>(index - 1)));
+++                         }
+++                         else
+++                         {
+++                           bsi->SetStringValue(section, key, to_string_function(static_cast<DataType>(index)));
+++                         }
++ 
++-          SetSettingsChanged(bsi);
++-        }
+++                         SetSettingsChanged(bsi);
+++                       }
++ 
++-        CloseChoiceDialog();
++-      });
+++                       CloseChoiceDialog();
+++                     });
++   }
++ }
++ void FullscreenUI::DrawFloatListSetting(SettingsInterface* bsi, const char* title, const char* summary,
++@@ -2251,7 +2252,8 @@ void FullscreenUI::DrawFloatListSetting(SettingsInterface* bsi, const char* titl
++     for (size_t i = 0; i < option_count; i++)
++       cd_options.emplace_back(options[i], (value.has_value() && i == static_cast<size_t>(index)));
++     OpenChoiceDialog(title, false, std::move(cd_options),
++-                     [game_settings, section, key, option_values](s32 index, const std::string& title, bool checked) {
+++                     [game_settings, section = TinyString(section), key = TinyString(key),
+++                      option_values](s32 index, const std::string& title, bool checked) {
++                        if (index >= 0)
++                        {
++                          auto lock = Host::GetSettingsLock();
++@@ -2284,15 +2286,15 @@ void FullscreenUI::DrawFolderSetting(SettingsInterface* bsi, const char* title,
++   if (MenuButton(title, runtime_var.c_str()))
++   {
++     OpenFileSelector(title, true,
++-                     [game_settings = IsEditingGameSettings(bsi), section = std::string(section),
++-                      key = std::string(key)](const std::string& dir) {
+++                     [game_settings = IsEditingGameSettings(bsi), section = TinyString(section),
+++                      key = TinyString(key)](const std::string& dir) {
++                        if (dir.empty())
++                          return;
++ 
++                        auto lock = Host::GetSettingsLock();
++                        SettingsInterface* bsi = GetEditingSettingsInterface(game_settings);
++                        std::string relative_path(Path::MakeRelative(dir, EmuFolders::DataRoot));
++-                       bsi->SetStringValue(section.c_str(), key.c_str(), relative_path.c_str());
+++                       bsi->SetStringValue(section.GetCharArray(), key.GetCharArray(), relative_path.c_str());
++                        SetSettingsChanged(bsi);
++ 
++                        Host::RunOnCPUThread(&EmuFolders::Update);
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0017-SPU-Fix-incorrect-envelope-rate.patch b/packages/emulation/duckstation/patches/0017-SPU-Fix-incorrect-envelope-rate.patch
+new file mode 100644
+index 0000000000..6254a3327d
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0017-SPU-Fix-incorrect-envelope-rate.patch
+@@ -0,0 +1,26 @@
++From a2039ce09f336d5de4e05d7f1142c6c669d6fac2 Mon Sep 17 00:00:00 2001
++From: Stenzek <stenzek@gmail.com>
++Date: Fri, 16 Aug 2024 21:39:33 +1000
++Subject: [PATCH 17/19] SPU: Fix incorrect envelope rate
++
++(cherry picked from commit 2f5aa45e1fceaf88cfb4579067f619df583e267b)
++---
++ src/core/spu.cpp | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++diff --git a/src/core/spu.cpp b/src/core/spu.cpp
++index ce04dd8aa..ac7cae26a 100644
++--- a/src/core/spu.cpp
+++++ b/src/core/spu.cpp
++@@ -1623,7 +1623,7 @@ static constexpr ADSRTableEntries ComputeADSRTableEntries()
++   {
++     for (u32 rate = 0; rate < NUM_ADSR_TABLE_ENTRIES; rate++)
++     {
++-      if (rate < 48)
+++      if (rate < 44)
++       {
++         entries[decreasing][rate].ticks = 1;
++         if (decreasing != 0)
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0018-INISettingsInterface-Fix-file-leak-on-Linux.patch b/packages/emulation/duckstation/patches/0018-INISettingsInterface-Fix-file-leak-on-Linux.patch
+new file mode 100644
+index 0000000000..926f556c66
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0018-INISettingsInterface-Fix-file-leak-on-Linux.patch
+@@ -0,0 +1,37 @@
++From fd4df50819f9a4144cf8306a256f114954117d8c Mon Sep 17 00:00:00 2001
++From: Menno van der Graaf <mennovandergraaf@hotmail.com>
++Date: Sun, 6 Dec 2026 22:34:34 +0100
++Subject: [PATCH 18/19] INISettingsInterface: Fix file leak on Linux
++
++Minimal backport of upstream 425235fd3: close the fd returned by mkstemp().
++---
++ src/util/ini_settings_interface.cpp | 6 +++++-
++ 1 file changed, 5 insertions(+), 1 deletion(-)
++
++diff --git a/src/util/ini_settings_interface.cpp b/src/util/ini_settings_interface.cpp
++index 758546e1d..34e68907d 100644
++--- a/src/util/ini_settings_interface.cpp
+++++ b/src/util/ini_settings_interface.cpp
++@@ -15,6 +15,7 @@ Log_SetChannel(INISettingsInterface);
++ #include <io.h> // _mktemp_s
++ #else
++ #include <stdlib.h> // mktemp
+++#include <unistd.h>
++ #endif
++ 
++ // To prevent races between saving and loading settings, particularly with game settings,
++@@ -33,7 +34,10 @@ static std::string GetTemporaryFileName(const std::string& original_filename)
++ #else
++   temporary_filename.append(".XXXXXX");
++ #if defined(__linux__) || defined(__ANDROID__) || defined(__APPLE__)
++-  mkstemp(temporary_filename.data());
+++  // mkstemp() returns an open fd; close it so it does not leak on every save.
+++  const int fd = mkstemp(temporary_filename.data());
+++  if (fd >= 0)
+++    close(fd);
++ #else
++   mktemp(temporary_filename.data());
++ #endif
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/patches/0019-GL-Context-Disable-copy_image-on-newer-Mali-drivers-.patch b/packages/emulation/duckstation/patches/0019-GL-Context-Disable-copy_image-on-newer-Mali-drivers-.patch
+new file mode 100644
+index 0000000000..5e89b16802
+--- /dev/null
++++ b/packages/emulation/duckstation/patches/0019-GL-Context-Disable-copy_image-on-newer-Mali-drivers-.patch
+@@ -0,0 +1,41 @@
++From 6d9a5086beaaec568cf42a1171011f9e4aab3463 Mon Sep 17 00:00:00 2001
++From: Menno van der Graaf <mennovandergraaf@hotmail.com>
++Date: Sun, 6 Dec 2026 23:43:03 +0100
++Subject: [PATCH 19/19] GL/Context: Disable copy_image on newer Mali drivers
++ too
++
++Framebuffer blits are faster than GL_{EXT,OES}_copy_image on Mali, also on
++r32p0 and newer drivers. Log which path is taken at info level, so it can
++be checked on the device.
++
++Based on upstream 0632c3356 (OpenGLDevice: More Mali driver workarounds).
++---
++ src/common/gl/context.cpp | 9 ++++++---
++ 1 file changed, 6 insertions(+), 3 deletions(-)
++
++diff --git a/src/common/gl/context.cpp b/src/common/gl/context.cpp
++index 266a2b976..ba1b0a5ac 100644
++--- a/src/common/gl/context.cpp
+++++ b/src/common/gl/context.cpp
++@@ -75,12 +75,15 @@ static void DisableBrokenExtensions(const char* gl_vendor, const char* gl_render
++                      &major_version, &patch_version) == 5 &&
++          gl_major_version >= 3 && gl_minor_version >= 2 && major_version > 0))
++     {
++-      // r32p0 and beyond seem okay.
++-      Log_VerbosePrintf("Keeping copy_image for driver version '%s'", gl_version);
+++      // r32p0 and beyond seem okay, but framebuffer blits still end up faster.
+++      Log_InfoPrintf("Newer Mali driver '%s' detected, disabling GL_{EXT,OES}_copy_image.", gl_version);
+++      GLAD_GL_EXT_copy_image = 0;
+++      GLAD_GL_OES_copy_image = 0;
++     }
++     else
++     {
++-      Log_VerbosePrintf("Older Mali driver detected, disabling GL_{EXT,OES}_copy_image, disjoint_timer_query.");
+++      Log_InfoPrintf("Older Mali driver '%s' detected, disabling GL_{EXT,OES}_copy_image, disjoint_timer_query.",
+++                     gl_version);
++       GLAD_GL_EXT_copy_image = 0;
++       GLAD_GL_OES_copy_image = 0;
++       GLAD_GL_EXT_disjoint_timer_query = 0;
++-- 
++2.56.1
++
+diff --git a/packages/emulation/duckstation/scripts/duckstation.sh b/packages/emulation/duckstation/scripts/duckstation.sh
+new file mode 100755
+index 0000000000..b89adf61e9
+--- /dev/null
++++ b/packages/emulation/duckstation/scripts/duckstation.sh
+@@ -0,0 +1,34 @@
++#!/bin/bash
++
++# SPDX-License-Identifier: GPL-2.0-or-later
++# Copyright (C) 2021-present Shanti Gilbert (https://github.com/shantigilbert)
++# Copyright (C) 2026 Menno van der Graaf (https://github.com/mercotui)
++
++DEFAULT_CONFIG=/usr/share/duckstation/settings.ini
++CONFIG_DIR=/storage/.config/duckstation
++LOCAL_CONFIG=/storage/.local/share
++
++# Games sit directly in /storage/roms (not scanned recursively), with BIOS, covers and textures in subfolders (see settings.ini)
++mkdir -p "${CONFIG_DIR}" "${LOCAL_CONFIG}" /storage/roms/bios /storage/roms/covers /storage/roms/textures
++
++# Seed writable files on first run
++[ -e "${CONFIG_DIR}/settings.ini" ] || cp -f "${DEFAULT_CONFIG}" "${CONFIG_DIR}/settings.ini"
++
++# DuckStation's default user dir is ~/.local/share/duckstation; point it at CONFIG_DIR
++if [ ! -L "${LOCAL_CONFIG}/duckstation" ]; then
++  rmdir "${LOCAL_CONFIG}/duckstation" 2>/dev/null   # only removes an empty dir
++  ln -s "${CONFIG_DIR}" "${LOCAL_CONFIG}/duckstation"
++fi
++
++# PulseAudio runs in system mode with only a null sink, so cubeb must use ALSA ([Audio] Driver = alsa).
++# Its ALSA backend only opens "default", which is not HDMI on Amlogic. Kodi also plays to the HDMI device.
++export CUBEB_ALSA_PCM="${CUBEB_ALSA_PCM:-plug:hdmi}"
++
++# HDMI audio only reaches the TV once the HDMI transmitter's audio source is set to SPDIF-B.
++amixer -q -c 0 cset name='HDMITX Audio Source Select' 1 2>/dev/null || true
++
++if [ -z "${1}" ]; then
++  exec duckstation-nogui -fullscreen -settings "${CONFIG_DIR}/settings.ini"
++else
++  exec duckstation-nogui -fullscreen -settings "${CONFIG_DIR}/settings.ini" -- "${1}"
++fi
+diff --git a/packages/emulation/duckstation/system.d/duckstation.service b/packages/emulation/duckstation/system.d/duckstation.service
+new file mode 100644
+index 0000000000..fbfb0eae67
+--- /dev/null
++++ b/packages/emulation/duckstation/system.d/duckstation.service
+@@ -0,0 +1,19 @@
++[Unit]
++Description=DuckStation PlayStation Emulator
++After=graphical.target kodi.service
++Requires=graphical.target
++# Both need the display, starting one stops the other
++Conflicts=kodi.service
++
++[Service]
++Environment=HOME=/storage
++# The boot splash animation keeps running until someone stops it (normally Kodi), burning a CPU core
++ExecStartPre=-/bin/killall -s SIGUSR1 splash-image
++ExecStart=/usr/bin/duckstation.sh
++# Fall back to Kodi when DuckStation quits or crashes by itself. Skip it when systemd stops DuckStation
++# on purpose (stop, restart, shutdown, Kodi taking over), which always comes with a job for this unit.
++ExecStopPost=/bin/sh -c '[ -n "$$(systemctl list-jobs --no-legend duckstation.service)" ] || systemctl --no-block start kodi.service'
++TimeoutStopSec=30
++
++[Install]
++WantedBy=kodi.target
+diff --git a/packages/multimedia/SDL2/package.mk b/packages/multimedia/SDL2/package.mk
+new file mode 100644
+index 0000000000..d01c4b538d
+--- /dev/null
++++ b/packages/multimedia/SDL2/package.mk
+@@ -0,0 +1,91 @@
++# SPDX-License-Identifier: GPL-2.0-or-later
++# Copyright (C) 2018-present 5schatten (https://github.com/5schatten)
++# Copyright (C) 2019-present Shanti Gilbert (https://github.com/shantigilbert)
++# Copyright (C) 2022-present 7Ji (https://github.com/7Ji)
++
++PKG_NAME="SDL2"
++PKG_VERSION="2.32.10"
++#PKG_SHA256="332cb37d0be20cb9541739c61f79bae5a477427d79ae85e352089afdaf6666e4"
++PKG_LICENSE="GPL"
++PKG_SITE="https://www.libsdl.org/"
++PKG_URL="https://www.libsdl.org/release/SDL2-${PKG_VERSION}.tar.gz"
++PKG_DEPENDS_TARGET="toolchain alsa-lib systemd dbus ${OPENGLES} pulseaudio"
++PKG_LONGDESC="Simple DirectMedia Layer is a cross-platform development library designed to provide low level access to audio, keyboard, mouse, joystick, and graphics hardware."
++
++PKG_CMAKE_OPTS_TARGET="-DSDL_STATIC=OFF \
++                       -DSDL_LIBC=ON \
++                       -DSDL_GCC_ATOMICS=ON \
++                       -DSDL_ALTIVEC=OFF \
++                       -DSDL_OSS=OFF \
++                       -DSDL_ALSA=ON \
++                       -DSDL_ALSA_SHARED=ON \
++                       -DSDL_JACK=OFF \
++                       -DSDL_JACK_SHARED=OFF \
++                       -DSDL_ESD=OFF \
++                       -DSDL_ESD_SHARED=OFF \
++                       -DSDL_ARTS=OFF \
++                       -DSDL_ARTS_SHARED=OFF \
++                       -DSDL_NAS=OFF \
++                       -DSDL_NAS_SHARED=OFF \
++                       -DSDL_LIBSAMPLERATE=OFF \
++                       -DSDL_LIBSAMPLERATE_SHARED=OFF \
++                       -DSDL_SNDIO=OFF \
++                       -DSDL_DISKAUDIO=OFF \
++                       -DSDL_DUMMYAUDIO=OFF \
++                       -DSDL_DUMMYVIDEO=OFF \
++                       -DSDL_WAYLAND=OFF \
++                       -DSDL_WAYLAND_QT_TOUCH=ON \
++                       -DSDL_WAYLAND_SHARED=OFF \
++                       -DSDL_COCOA=OFF \
++                       -DSDL_DIRECTFB=OFF \
++                       -DSDL_VIVANTE=OFF \
++                       -DSDL_DIRECTFB_SHARED=OFF \
++                       -DSDL_FUSIONSOUND=OFF \
++                       -DSDL_FUSIONSOUND_SHARED=OFF \
++                       -DSDL_PTHREADS=ON \
++                       -DSDL_PTHREADS_SEM=ON \
++                       -DSDL_DIRECTX=OFF \
++                       -DSDL_CLOCK_GETTIME=OFF \
++                       -DSDL_RPATH=OFF \
++                       -DSDL_RENDER_D3D=OFF \
++                       -DSDL_X11=OFF \
++                       -DSDL_OPENGLES=ON \
++                       -DSDL_VULKAN=OFF \
++                       -DSDL_PULSEAUDIO=ON \
++                       -DSDL_HIDAPI_JOYSTICK=OFF"
++
++case "${DEVICE}" in
++  'Amlogic-ng'|'Amlogic-no'|'Amlogic-old')  # We should've used PROJECT=Amlogic-ce logically, but using these two device names here saves a comparasion (only device needs to be compared)
++    PKG_PATCH_DIRS="Amlogic"
++    PKG_CMAKE_OPTS_TARGET+=" -DSDL_MALI=ON -DSDL_KMSDRM=OFF"
++  ;;
++  'OdroidGoAdvance'|'GameForce'|'RK356x'|'OdroidM1')
++    PKG_PATCH_DIRS="Rockchip"
++    PKG_CMAKE_OPTS_TARGET+=" -DSDL_KMSDRM=ON"
++    PKG_DEPENDS_TARGET+=" libdrm mali-bifrost"
++    if [ "${DEVICE}" = "OdroidGoAdvance" ]; then
++      PKG_PATCH_DIRS+=" OdroidGoAdvance"
++      PKG_DEPENDS_TARGET+=" librga"
++      # This is evil, but we save multiple comparasions
++      pre_make_host() {
++        sed -i "s| -lrga||g" ${PKG_BUILD}/CMakeLists.txt
++      }
++      pre_make_target() {
++        if ! `grep -rnw "${PKG_BUILD}/CMakeLists.txt" -e '-lrga'`; then
++          sed -i "s|--no-undefined|--no-undefined -lrga|" ${PKG_BUILD}/CMakeLists.txt
++        fi
++      }
++    fi
++  ;;
++esac
++
++
++post_makeinstall_target() {
++  sed -e "s:\(['=LI]\)/usr:\\1${SYSROOT_PREFIX}/usr:g" -i ${SYSROOT_PREFIX}/usr/bin/sdl2-config
++  safe_remove ${INSTALL}/usr/bin
++}
++
++pre_configure_target() {
++  sed -i 's/static int (\*ALSA_snd_pcm_info_free)/static void (*ALSA_snd_pcm_info_free)/' \
++    ${PKG_BUILD}/src/audio/alsa/SDL_alsa_audio.c
++}
+diff --git a/packages/multimedia/SDL2/patches/Amlogic/0001-mali-fbdev-add-driver.patch b/packages/multimedia/SDL2/patches/Amlogic/0001-mali-fbdev-add-driver.patch
+new file mode 100644
+index 0000000000..fd820af316
+--- /dev/null
++++ b/packages/multimedia/SDL2/patches/Amlogic/0001-mali-fbdev-add-driver.patch
+@@ -0,0 +1,740 @@
++diff --git a/CMakeLists.txt b/CMakeLists.txt
++index 7e135490a..79aff66c1 100644
++--- a/CMakeLists.txt
+++++ b/CMakeLists.txt
++@@ -474,6 +474,7 @@ set_option(SDL_WASAPI              "Use the Windows WASAPI audio driver" ${WINDO
++ set_option(SDL_RENDER_D3D          "Enable the Direct3D render driver" ${WINDOWS})
++ set_option(SDL_RENDER_METAL        "Enable the Metal render driver" ${APPLE})
++ set_option(SDL_VIVANTE             "Use Vivante EGL video driver" ${UNIX_SYS})
+++set_option(SDL_MALI                "Use Mali EGL video driver" ${UNIX_SYS})
++ dep_option(SDL_VULKAN              "Enable Vulkan support" ON "ANDROID OR APPLE OR LINUX OR WINDOWS" OFF)
++ set_option(SDL_METAL               "Enable Metal support" ${APPLE})
++ set_option(SDL_KMSDRM              "Use KMS DRM video driver" ${UNIX_SYS})
++@@ -1501,6 +1502,7 @@ elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
++     CheckOpenGLES()
++     CheckWayland()
++     CheckVivante()
+++    CheckMali()
++     # FIXME: implement CheckVulkan()
++     if(SDL_VULKAN)
++       set(SDL_VIDEO_VULKAN 1)
++diff --git a/cmake/sdlchecks.cmake b/cmake/sdlchecks.cmake
++index a23b2ef07..d3f714b7c 100644
++--- a/cmake/sdlchecks.cmake
+++++ b/cmake/sdlchecks.cmake
++@@ -841,6 +841,28 @@ macro(CheckVivante)
++   endif()
++ endmacro()
++ 
+++# Requires:
+++# - n/a
+++macro(CheckMali)
+++  if(SDL_MALI)
+++    check_c_source_compiles("
+++        #define LINUX
+++        #define EGL_API_FB
+++        #include <EGL/egl.h>
+++        int main(int argc, char** argv) {}" HAVE_VIDEO_MALI_EGL_FB)
+++    if(HAVE_VIDEO_MALI_EGL_FB)
+++      set(HAVE_MALI TRUE)
+++      set(HAVE_SDL_VIDEO TRUE)
+++      set(SDL_VIDEO_DRIVER_MALI 1)
+++
+++      file(GLOB MALI_SOURCES ${SDL2_SOURCE_DIR}/src/video/mali-fbdev/*.c)
+++      list(APPEND SOURCE_FILES  ${MALI_SOURCES})
+++      list(APPEND SDL_CFLAGS -DLINUX -DEGL_API_FB)
+++      list(APPEND EXTRA_LIBS EGL)
+++    endif()
+++  endif()
+++endmacro()
+++
++ # Requires:
++ # - nada
++ macro(CheckGLX)
++diff --git a/configure b/configure
++index 6d39b056a..d771cbaaf 100755
++--- a/configure
+++++ b/configure
++@@ -922,6 +922,7 @@ enable_video_x11_xrandr
++ enable_video_x11_scrnsaver
++ enable_video_x11_xshape
++ enable_video_vivante
+++enable_video_mali
++ enable_video_cocoa
++ enable_video_metal
++ enable_render_metal
++@@ -1737,6 +1738,7 @@ Optional Features:
++   --enable-video-x11-xshape
++                           enable X11 XShape support [default=yes]
++   --enable-video-vivante  use Vivante EGL video driver [default=yes]
+++  --enable-video-mali     use Mali EGL video driver [default=yes]
++   --enable-video-cocoa    use Cocoa video driver [default=yes]
++   --enable-video-metal    include Metal support [default=yes]
++   --enable-render-metal   enable the Metal render driver [default=yes]
++@@ -25296,6 +25298,47 @@ printf "%s\n" "#define SDL_VIDEO_DRIVER_VIVANTE_VDK 1" >>confdefs.h
++     fi
++ }
++ 
+++CheckMaliVideo()
+++{
+++    # Check whether --enable-video-mali was given.
+++if test "${enable_video_mali+set}" = set; then :
+++  enableval=$enable_video_mali;
+++else
+++  enable_video_mali=yes
+++fi
+++    if test x$enable_video = xyes -a x$enable_video_mali = xyes; then
+++        { $as_echo "$as_me:${as_lineno-$LINENO}: checking for Mali FB API" >&5
+++$as_echo_n "checking for Mali FB API... " >&6; }
+++        have_mali_egl=no
+++        cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+++/* end confdefs.h.  */
+++          #define LINUX
+++          #define EGL_API_FB
+++          #include <EGL/egl.h>
+++int
+++main ()
+++{
+++  ;
+++  return 0;
+++}
+++_ACEOF
+++if ac_fn_c_try_compile "$LINENO"; then :
+++        have_mali_egl=yes
+++fi
+++rm -f core conftest.err conftest.$ac_objext conftest.$ac_ext
+++        { $as_echo "$as_me:${as_lineno-$LINENO}: result: $have_mali_egl" >&5
+++$as_echo "$have_mali_egl" >&6; }
+++        if test x$have_mali_egl = xyes; then
+++$as_echo "#define SDL_VIDEO_DRIVER_MALI 1" >>confdefs.h
+++            EXTRA_CFLAGS="$EXTRA_CFLAGS -DLINUX -DEGL_API_FB"
+++            SOURCES="$SOURCES $srcdir/src/video/mali-fbdev/*.c"
+++            SUMMARY_video="${SUMMARY_video} mali"
+++            have_video=yes
+++        fi
+++    fi
+++}
+++
+++
++ CheckHaikuVideo()
++ {
++     if test x$enable_video = xyes; then
++@@ -28596,6 +28639,7 @@ printf "%s\n" "#define SDL_VIDEO_DRIVER_ANDROID 1" >>confdefs.h
++         CheckLinuxVersion
++         CheckRPATH
++         CheckVivanteVideo
+++        CheckMaliVideo
++ 
++         # Set up files for the misc library
++         if test x$enable_misc = xyes; then
++diff --git a/configure.ac b/configure.ac
++index 7be3b5c3f..7584f79e5 100644
++--- a/configure.ac
+++++ b/configure.ac
++@@ -2267,6 +2267,37 @@ CheckVivanteVideo()
++     fi
++ }
++ 
+++
+++dnl Set up the Mali video driver if enabled
+++CheckMaliVideo()
+++{
+++    AC_ARG_ENABLE(video-mali,
+++AC_HELP_STRING([--enable-video-mali], [use Mali EGL video driver [[default=yes]]]),
+++                  , enable_video_mali=yes)
+++    if test x$enable_video = xyes -a x$enable_video_mali = xyes; then
+++        AC_MSG_CHECKING(for Mali FB API)
+++        have_mali_egl=no
+++        AC_TRY_COMPILE([
+++          #define LINUX
+++          #define EGL_API_FB
+++          #include <EGL/egl.h>
+++        ],[
+++        ],[
+++        have_mali_egl=yes
+++        ])
+++        AC_MSG_RESULT($have_mali_egl)
+++
+++        if test x$have_mali_egl = xyes; then
+++            AC_DEFINE(SDL_VIDEO_DRIVER_MALI, 1, [ ])
+++            EXTRA_CFLAGS="$EXTRA_CFLAGS -DLINUX -DEGL_API_FB"
+++            SOURCES="$SOURCES $srcdir/src/video/mali-fbdev/*.c"
+++            SUMMARY_video="${SUMMARY_video} mali"
+++            have_video=yes
+++        fi
+++    fi
+++}
+++
+++
++ dnl Set up the Haiku video driver if enabled
++ CheckHaikuVideo()
++ {
++@@ -3843,6 +3874,7 @@ case "$host" in
++         CheckLinuxVersion
++         CheckRPATH
++         CheckVivanteVideo
+++        CheckMaliVideo
++ 
++         # Set up files for the misc library
++         if test x$enable_misc = xyes; then
++diff --git a/include/SDL_config.h.cmake b/include/SDL_config.h.cmake
++index ffcafd895..740fd15f1 100644
++--- a/include/SDL_config.h.cmake
+++++ b/include/SDL_config.h.cmake
++@@ -418,6 +418,7 @@
++ #cmakedefine SDL_VIDEO_DRIVER_RPI @SDL_VIDEO_DRIVER_RPI@
++ #cmakedefine SDL_VIDEO_DRIVER_VIVANTE @SDL_VIDEO_DRIVER_VIVANTE@
++ #cmakedefine SDL_VIDEO_DRIVER_VIVANTE_VDK @SDL_VIDEO_DRIVER_VIVANTE_VDK@
+++#cmakedefine SDL_VIDEO_DRIVER_MALI @SDL_VIDEO_DRIVER_MALI@
++ #cmakedefine SDL_VIDEO_DRIVER_OS2 @SDL_VIDEO_DRIVER_OS2@
++ #cmakedefine SDL_VIDEO_DRIVER_QNX @SDL_VIDEO_DRIVER_QNX@
++ #cmakedefine SDL_VIDEO_DRIVER_RISCOS @SDL_VIDEO_DRIVER_RISCOS@
++diff --git a/include/SDL_config.h.in b/include/SDL_config.h.in
++index f5dd166ff..29e9c1b25 100644
++--- a/include/SDL_config.h.in
+++++ b/include/SDL_config.h.in
++@@ -411,6 +411,7 @@
++ #undef SDL_VIDEO_DRIVER_NACL
++ #undef SDL_VIDEO_DRIVER_VIVANTE
++ #undef SDL_VIDEO_DRIVER_VIVANTE_VDK
+++#undef SDL_VIDEO_DRIVER_MALI
++ #undef SDL_VIDEO_DRIVER_OS2
++ #undef SDL_VIDEO_DRIVER_QNX
++ #undef SDL_VIDEO_DRIVER_RISCOS
++diff --git a/src/video/SDL_egl.c b/src/video/SDL_egl.c
++index a89c0e812..22b4abf48 100644
++--- a/src/video/SDL_egl.c
+++++ b/src/video/SDL_egl.c
++@@ -66,8 +66,8 @@
++ #define DEFAULT_OGL_ES_PVR (vc4 ? "libGLES_CM.so.1" : "libbrcmGLESv2.so")
++ #define DEFAULT_OGL_ES     (vc4 ? "libGLESv1_CM.so.1" : "libbrcmGLESv2.so")
++ 
++-#elif defined(SDL_VIDEO_DRIVER_ANDROID) || defined(SDL_VIDEO_DRIVER_VIVANTE)
++-/* Android */
+++#elif defined(SDL_VIDEO_DRIVER_ANDROID) || defined(SDL_VIDEO_DRIVER_VIVANTE) || defined(SDL_VIDEO_DRIVER_MALI)
+++/* Android, Vivante, and Mali fb */
++ #define DEFAULT_EGL        "libEGL.so"
++ #define DEFAULT_OGL_ES2    "libGLESv2.so"
++ #define DEFAULT_OGL_ES_PVR "libGLES_CM.so"
++diff --git a/src/video/SDL_sysvideo.h b/src/video/SDL_sysvideo.h
++index 344efec48..966c3df24 100644
++--- a/src/video/SDL_sysvideo.h
+++++ b/src/video/SDL_sysvideo.h
++@@ -478,6 +478,7 @@ extern VideoBootStrap DUMMY_evdev_bootstrap;
++ extern VideoBootStrap Wayland_bootstrap;
++ extern VideoBootStrap NACL_bootstrap;
++ extern VideoBootStrap VIVANTE_bootstrap;
+++extern VideoBootStrap MALI_bootstrap;
++ extern VideoBootStrap Emscripten_bootstrap;
++ extern VideoBootStrap QNX_bootstrap;
++ extern VideoBootStrap OFFSCREEN_bootstrap;
++diff --git a/src/video/SDL_video.c b/src/video/SDL_video.c
++index 04a1fdf65..c3382ca5c 100644
++--- a/src/video/SDL_video.c
+++++ b/src/video/SDL_video.c
++@@ -78,6 +78,9 @@ static VideoBootStrap *bootstrap[] = {
++ #ifdef SDL_VIDEO_DRIVER_VIVANTE
++     &VIVANTE_bootstrap,
++ #endif
+++#ifdef SDL_VIDEO_DRIVER_MALI
+++    &MALI_bootstrap,
+++#endif
++ #ifdef SDL_VIDEO_DRIVER_DIRECTFB
++     &DirectFB_bootstrap,
++ #endif
++diff --git a/src/video/mali-fbdev/SDL_maliopengles.c b/src/video/mali-fbdev/SDL_maliopengles.c
++new file mode 100644
++index 000000000..1d59cd6fe
++--- /dev/null
+++++ b/src/video/mali-fbdev/SDL_maliopengles.c
++@@ -0,0 +1,41 @@
+++/*
+++Simple DirectMedia Layer
+++  Copyright (C) 1997-2014 Sam Lantinga <slouken@libsdl.org>
+++
+++  This software is provided 'as-is', without any express or implied
+++  warranty.  In no event will the authors be held liable for any damages
+++  arising from the use of this software.
+++
+++  Permission is granted to anyone to use this software for any purpose,
+++  including commercial applications, and to alter it and redistribute it
+++  freely, subject to the following restrictions:
+++
+++  1. The origin of this software must not be misrepresented; you must not
+++     claim that you wrote the original software. If you use this software
+++     in a product, an acknowledgment in the product documentation would be
+++     appreciated but is not required.
+++  2. Altered source versions must be plainly marked as such, and must not be
+++     misrepresented as being the original software.
+++  3. This notice may not be removed or altered from any source distribution.
+++*/
+++#include "../../SDL_internal.h"
+++
+++#if SDL_VIDEO_DRIVER_MALI && SDL_VIDEO_OPENGL_EGL
+++
+++#include "SDL_maliopengles.h"
+++#include "SDL_malivideo.h"
+++
+++/* EGL implementation of SDL OpenGL support */
+++
+++int MALI_GLES_LoadLibrary(_THIS, const char *path)
+++{
+++    return SDL_EGL_LoadLibrary(_this, path, EGL_DEFAULT_DISPLAY, 0);
+++}
+++
+++SDL_EGL_CreateContext_impl(MALI)
+++SDL_EGL_SwapWindow_impl(MALI)
+++SDL_EGL_MakeCurrent_impl(MALI)
+++
+++#endif /* SDL_VIDEO_DRIVER_MALI && SDL_VIDEO_OPENGL_EGL */
+++
+++/* vi: set ts=4 sw=4 expandtab: */
++diff --git a/src/video/mali-fbdev/SDL_maliopengles.h b/src/video/mali-fbdev/SDL_maliopengles.h
++new file mode 100644
++index 000000000..52ccad25f
++--- /dev/null
+++++ b/src/video/mali-fbdev/SDL_maliopengles.h
++@@ -0,0 +1,48 @@
+++/*
+++Simple DirectMedia Layer
+++  Copyright (C) 1997-2014 Sam Lantinga <slouken@libsdl.org>
+++
+++  This software is provided 'as-is', without any express or implied
+++  warranty.  In no event will the authors be held liable for any damages
+++  arising from the use of this software.
+++
+++  Permission is granted to anyone to use this software for any purpose,
+++  including commercial applications, and to alter it and redistribute it
+++  freely, subject to the following restrictions:
+++
+++  1. The origin of this software must not be misrepresented; you must not
+++     claim that you wrote the original software. If you use this software
+++     in a product, an acknowledgment in the product documentation would be
+++     appreciated but is not required.
+++  2. Altered source versions must be plainly marked as such, and must not be
+++     misrepresented as being the original software.
+++  3. This notice may not be removed or altered from any source distribution.
+++*/
+++#include "../../SDL_internal.h"
+++
+++#ifndef _SDL_maliopengles_h
+++#define _SDL_maliopengles_h
+++
+++#if defined(SDL_VIDEO_DRIVER_MALI) && defined(SDL_VIDEO_OPENGL_EGL)
+++
+++#include "../SDL_sysvideo.h"
+++#include "../SDL_egl_c.h"
+++
+++/* OpenGLES functions */
+++#define MALI_GLES_GetAttribute SDL_EGL_GetAttribute
+++#define MALI_GLES_GetProcAddress SDL_EGL_GetProcAddress
+++#define MALI_GLES_UnloadLibrary SDL_EGL_UnloadLibrary
+++#define MALI_GLES_SetSwapInterval SDL_EGL_SetSwapInterval
+++#define MALI_GLES_GetSwapInterval SDL_EGL_GetSwapInterval
+++#define MALI_GLES_DeleteContext SDL_EGL_DeleteContext
+++
+++extern int MALI_GLES_LoadLibrary(_THIS, const char *path);
+++extern SDL_GLContext MALI_GLES_CreateContext(_THIS, SDL_Window * window);
+++extern int MALI_GLES_SwapWindow(_THIS, SDL_Window * window);
+++extern int MALI_GLES_MakeCurrent(_THIS, SDL_Window * window, SDL_GLContext context);
+++
+++#endif /* SDL_VIDEO_DRIVER_MALI && SDL_VIDEO_OPENGL_EGL */
+++
+++#endif /* _SDL_maliopengles_h */
+++
+++/* vi: set ts=4 sw=4 expandtab: */
++\ No newline at end of file
++diff --git a/src/video/mali-fbdev/SDL_malivideo.c b/src/video/mali-fbdev/SDL_malivideo.c
++new file mode 100644
++index 000000000..107c6d2f1
++--- /dev/null
+++++ b/src/video/mali-fbdev/SDL_malivideo.c
++@@ -0,0 +1,300 @@
+++/*
+++  Simple DirectMedia Layer
+++  Copyright (C) 1997-2014 Sam Lantinga <slouken@libsdl.org>
+++
+++  This software is provided 'as-is', without any express or implied
+++  warranty.  In no event will the authors be held liable for any damages
+++  arising from the use of this software.
+++
+++  Permission is granted to anyone to use this software for any purpose,
+++  including commercial applications, and to alter it and redistribute it
+++  freely, subject to the following restrictions:
+++
+++  1. The origin of this software must not be misrepresented; you must not
+++     claim that you wrote the original software. If you use this software
+++     in a product, an acknowledgment in the product documentation would be
+++     appreciated but is not required.
+++  2. Altered source versions must be plainly marked as such, and must not be
+++     misrepresented as being the original software.
+++  3. This notice may not be removed or altered from any source distribution.
+++*/
+++#include "../../SDL_internal.h"
+++
+++#if SDL_VIDEO_DRIVER_MALI
+++
+++/* SDL internals */
+++#include "../SDL_sysvideo.h"
+++#include "SDL_version.h"
+++#include "SDL_syswm.h"
+++#include "SDL_loadso.h"
+++#include "SDL_events.h"
+++#include "../../events/SDL_events_c.h"
+++
+++#ifdef SDL_INPUT_LINUXEV
+++#include "../../core/linux/SDL_evdev.h"
+++#endif
+++
+++#include "SDL_malivideo.h"
+++#include "SDL_maliopengles.h"
+++
+++static void MALI_Destroy(SDL_VideoDevice *device)
+++{
+++    if (device->driverdata != NULL) {
+++        SDL_free(device->driverdata);
+++        device->driverdata = NULL;
+++    }
+++}
+++
+++static SDL_VideoDevice *MALI_Create()
+++{
+++    SDL_VideoDevice *device;
+++
+++    /* Initialize SDL_VideoDevice structure */
+++    device = (SDL_VideoDevice *) SDL_calloc(1, sizeof(SDL_VideoDevice));
+++    if (device == NULL) {
+++        SDL_OutOfMemory();
+++        return NULL;
+++    }
+++
+++    device->driverdata = NULL;
+++
+++    /* Setup amount of available displays and current display */
+++    device->num_displays = 0;
+++
+++    /* Set device free function */
+++    device->free = MALI_Destroy;
+++
+++    /* Setup all functions which we can handle */
+++    device->VideoInit = MALI_VideoInit;
+++    device->VideoQuit = MALI_VideoQuit;
+++    device->GetDisplayModes = MALI_GetDisplayModes;
+++    device->SetDisplayMode = MALI_SetDisplayMode;
+++    device->CreateSDLWindow = MALI_CreateWindow;
+++    device->SetWindowTitle = MALI_SetWindowTitle;
+++    device->SetWindowPosition = MALI_SetWindowPosition;
+++    device->SetWindowSize = MALI_SetWindowSize;
+++    device->ShowWindow = MALI_ShowWindow;
+++    device->HideWindow = MALI_HideWindow;
+++    device->DestroyWindow = MALI_DestroyWindow;
+++    device->GetWindowWMInfo = MALI_GetWindowWMInfo;
+++
+++    device->GL_LoadLibrary = MALI_GLES_LoadLibrary;
+++    device->GL_GetProcAddress = MALI_GLES_GetProcAddress;
+++    device->GL_UnloadLibrary = MALI_GLES_UnloadLibrary;
+++    device->GL_CreateContext = MALI_GLES_CreateContext;
+++    device->GL_MakeCurrent = MALI_GLES_MakeCurrent;
+++    device->GL_SetSwapInterval = MALI_GLES_SetSwapInterval;
+++    device->GL_GetSwapInterval = MALI_GLES_GetSwapInterval;
+++    device->GL_SwapWindow = MALI_GLES_SwapWindow;
+++    device->GL_DeleteContext = MALI_GLES_DeleteContext;
+++
+++    device->PumpEvents = MALI_PumpEvents;
+++
+++    return device;
+++}
+++
+++VideoBootStrap MALI_bootstrap = {
+++    "mali",
+++    "Mali EGL Video Driver",
+++    MALI_Create,
+++    NULL /* no ShowMessageBox implementation */
+++};
+++
+++/*****************************************************************************/
+++/* SDL Video and Display initialization/handling functions                   */
+++/*****************************************************************************/
+++
+++int MALI_VideoInit(_THIS)
+++{
+++    SDL_VideoDisplay display;
+++    SDL_DisplayMode current_mode;
+++    SDL_DisplayData *data;
+++    int fd;
+++    struct fb_var_screeninfo vinfo;
+++
+++    data = (SDL_DisplayData *) SDL_calloc(1, sizeof(SDL_DisplayData));
+++    if (data == NULL) {
+++        return SDL_OutOfMemory();
+++    }
+++
+++
+++    fd = open("/dev/fb0", O_RDWR, 0);
+++    if (fd < 0) {
+++        return SDL_SetError("mali-fbdev: Could not open framebuffer device");
+++    }
+++
+++    if (ioctl(fd, FBIOGET_VSCREENINFO, &vinfo) < 0) {
+++        MALI_VideoQuit(_this);
+++        return SDL_SetError("mali-fbdev: Could not get framebuffer information");
+++    }
+++
+++    vinfo.yres_virtual = vinfo.yres * 2;
+++//    vinfo.activate = FB_ACTIVATE_NOW;
+++    if (ioctl(fd, FBIOPUT_VSCREENINFO, vinfo) == -1) {
+++	printf("*** ERROR SETTING VSCREEN\n");
+++//        MALI_VideoQuit(_this);
+++//        return SDL_SetError("mali-fbdev: Could not get framebuffer information");
+++    }
+++    close(fd);
+++    data->native_display.width = vinfo.xres;
+++    data->native_display.height = vinfo.yres;
+++
+++    SDL_zero(current_mode);
+++    current_mode.w = vinfo.xres;
+++    current_mode.h = vinfo.yres;
+++    /* FIXME: Is there a way to tell the actual refresh rate? */
+++    current_mode.refresh_rate = 60;
+++    /* 32 bpp for default */
+++    //current_mode.format = SDL_PIXELFORMAT_ABGR8888;
+++    current_mode.format = SDL_PIXELFORMAT_RGBX8888;
+++
+++    current_mode.driverdata = NULL;
+++
+++    SDL_zero(display);
+++    display.desktop_mode = current_mode;
+++    display.current_mode = current_mode;
+++    display.driverdata = data;
+++
+++    SDL_AddVideoDisplay(&display, SDL_FALSE);
+++
+++#ifdef SDL_INPUT_LINUXEV
+++    if (SDL_EVDEV_Init() < 0) {
+++        return -1;
+++    }
+++#endif
+++
+++    return 0;
+++}
+++
+++void MALI_VideoQuit(_THIS)
+++{
+++    int fd = open("/dev/tty", O_RDWR);
+++    ioctl(fd, VT_ACTIVATE, 5);
+++    ioctl(fd, VT_ACTIVATE, 1);
+++    close(fd);
+++    system("setterm -cursor on");
+++
+++#ifdef SDL_INPUT_LINUXEV
+++    SDL_EVDEV_Quit();
+++#endif
+++
+++}
+++
+++void MALI_GetDisplayModes(_THIS, SDL_VideoDisplay * display)
+++{
+++    /* Only one display mode available, the current one */
+++    SDL_AddDisplayMode(display, &display->current_mode);
+++}
+++
+++int MALI_SetDisplayMode(_THIS, SDL_VideoDisplay * display, SDL_DisplayMode * mode)
+++{
+++    return 0;
+++}
+++
+++int MALI_CreateWindow(_THIS, SDL_Window * window)
+++{
+++    SDL_WindowData *windowdata;
+++    SDL_DisplayData *displaydata;
+++
+++    displaydata = SDL_GetDisplayDriverData(0);
+++
+++    /* Allocate window internal data */
+++    windowdata = (SDL_WindowData *) SDL_calloc(1, sizeof(SDL_WindowData));
+++    if (windowdata == NULL) {
+++        return SDL_OutOfMemory();
+++    }
+++
+++    /* Windows have one size for now */
+++    window->w = displaydata->native_display.width;
+++    window->h = displaydata->native_display.height;
+++
+++    /* OpenGL ES is the law here */
+++    window->flags |= SDL_WINDOW_OPENGL;
+++
+++    if (!_this->egl_data) {
+++        if (SDL_GL_LoadLibrary(NULL) < 0) {
+++            return -1;
+++        }
+++    }
+++    windowdata->egl_surface = SDL_EGL_CreateSurface(_this, (NativeWindowType) &displaydata->native_display);
+++
+++    if (windowdata->egl_surface == EGL_NO_SURFACE) {
+++        MALI_VideoQuit(_this);
+++        return SDL_SetError("mali-fbdev: Can't create EGL window surface");
+++    }
+++
+++    /* Setup driver data for this window */
+++    window->driverdata = windowdata;
+++
+++    /* One window, it always has focus */
+++    SDL_SetMouseFocus(window);
+++    SDL_SetKeyboardFocus(window);
+++
+++    /* Window has been successfully created */
+++    return 0;
+++}
+++
+++void MALI_DestroyWindow(_THIS, SDL_Window * window)
+++{
+++    SDL_WindowData *data;
+++
+++    data = window->driverdata;
+++    if (data) {
+++        if (data->egl_surface != EGL_NO_SURFACE) {
+++            SDL_EGL_DestroySurface(_this, data->egl_surface);
+++            data->egl_surface = EGL_NO_SURFACE;
+++        }
+++        SDL_free(data);
+++    }
+++    window->driverdata = NULL;
+++}
+++
+++void MALI_SetWindowTitle(_THIS, SDL_Window * window)
+++{
+++}
+++
+++void MALI_SetWindowPosition(_THIS, SDL_Window * window)
+++{
+++}
+++
+++void MALI_SetWindowSize(_THIS, SDL_Window * window)
+++{
+++}
+++
+++void MALI_ShowWindow(_THIS, SDL_Window * window)
+++{
+++}
+++
+++void MALI_HideWindow(_THIS, SDL_Window * window)
+++{
+++}
+++
+++/*****************************************************************************/
+++/* SDL Window Manager function                                               */
+++/*****************************************************************************/
+++SDL_bool MALI_GetWindowWMInfo(_THIS, SDL_Window * window, struct SDL_SysWMinfo *info)
+++{
+++    if (info->version.major <= SDL_MAJOR_VERSION) {
+++        return SDL_TRUE;
+++    } else {
+++        SDL_SetError("application not compiled with SDL %d.%d\n",
+++            SDL_MAJOR_VERSION, SDL_MINOR_VERSION);
+++    }
+++
+++    /* Failed to get window manager information */
+++    return SDL_FALSE;
+++}
+++
+++/*****************************************************************************/
+++/* SDL event functions                                                       */
+++/*****************************************************************************/
+++void MALI_PumpEvents(_THIS)
+++{
+++#ifdef SDL_INPUT_LINUXEV
+++    SDL_EVDEV_Poll();
+++#endif
+++}
+++
+++#endif /* SDL_VIDEO_DRIVER_MALI */
+++
+++/* vi: set ts=4 sw=4 expandtab: */
++diff --git a/src/video/mali-fbdev/SDL_malivideo.h b/src/video/mali-fbdev/SDL_malivideo.h
++new file mode 100644
++index 000000000..162eb9da9
++--- /dev/null
+++++ b/src/video/mali-fbdev/SDL_malivideo.h
++@@ -0,0 +1,82 @@
+++/*
+++  Simple DirectMedia Layer
+++  Copyright (C) 1997-2014 Sam Lantinga <slouken@libsdl.org>
+++
+++  This software is provided 'as-is', without any express or implied
+++  warranty.  In no event will the authors be held liable for any damages
+++  arising from the use of this software.
+++
+++  Permission is granted to anyone to use this software for any purpose,
+++  including commercial applications, and to alter it and redistribute it
+++  freely, subject to the following restrictions:
+++
+++  1. The origin of this software must not be misrepresented; you must not
+++     claim that you wrote the original software. If you use this software
+++     in a product, an acknowledgment in the product documentation would be
+++     appreciated but is not required.
+++  2. Altered source versions must be plainly marked as such, and must not be
+++     misrepresented as being the original software.
+++  3. This notice may not be removed or altered from any source distribution.
+++*/
+++
+++#ifndef _SDL_malivideo_h
+++#define _SDL_malivideo_h
+++
+++#include "../../SDL_internal.h"
+++#include "../SDL_sysvideo.h"
+++
+++#include "SDL_egl.h"
+++
+++#include <EGL/egl.h>
+++#include <linux/vt.h>
+++#include <linux/fb.h>
+++#include <sys/types.h>
+++#include <sys/stat.h>
+++#include <sys/ioctl.h>
+++#include <fcntl.h>
+++#include <unistd.h>
+++#include <stdlib.h>
+++
+++// Shadow the definition of fbdev_window
+++struct shadow_fbdev_window {
+++    unsigned short width;
+++    unsigned short height;
+++};
+++
+++typedef struct SDL_DisplayData
+++{
+++    struct shadow_fbdev_window native_display;
+++} SDL_DisplayData;
+++
+++typedef struct SDL_WindowData
+++{
+++    EGLSurface egl_surface;
+++} SDL_WindowData;
+++
+++/****************************************************************************/
+++/* SDL_VideoDevice functions declaration                                    */
+++/****************************************************************************/
+++
+++/* Display and window functions */
+++int MALI_VideoInit(_THIS);
+++void MALI_VideoQuit(_THIS);
+++void MALI_GetDisplayModes(_THIS, SDL_VideoDisplay *display);
+++int MALI_SetDisplayMode(_THIS, SDL_VideoDisplay *display, SDL_DisplayMode *mode);
+++int MALI_CreateWindow(_THIS, SDL_Window *window);
+++void MALI_SetWindowTitle(_THIS, SDL_Window *window);
+++void MALI_SetWindowPosition(_THIS, SDL_Window *window);
+++void MALI_SetWindowSize(_THIS, SDL_Window *window);
+++void MALI_ShowWindow(_THIS, SDL_Window *window);
+++void MALI_HideWindow(_THIS, SDL_Window *window);
+++void MALI_DestroyWindow(_THIS, SDL_Window *window);
+++
+++/* Window manager function */
+++SDL_bool MALI_GetWindowWMInfo(_THIS, SDL_Window *window,
+++                             struct SDL_SysWMinfo *info);
+++
+++/* Event functions */
+++void MALI_PumpEvents(_THIS);
+++
+++#endif /* _SDL_malivideo_h */
+++
+++/* vi: set ts=4 sw=4 expandtab: */
+diff --git a/packages/multimedia/SDL2/patches/OdroidGoAdvance/0005-SDL2-2.28.1.odroidgoa-support.patch b/packages/multimedia/SDL2/patches/OdroidGoAdvance/0005-SDL2-2.28.1.odroidgoa-support.patch
+new file mode 100644
+index 0000000000..742d343d27
+--- /dev/null
++++ b/packages/multimedia/SDL2/patches/OdroidGoAdvance/0005-SDL2-2.28.1.odroidgoa-support.patch
+@@ -0,0 +1,290 @@
++diff --git a/CMakeLists.txt b/CMakeLists.txt 
++index 26fe83205..32a339b05 100644
++--- a/CMakeLists.txt
+++++ b/CMakeLists.txt
++@@ -672,7 +672,7 @@
++     check_c_compiler_flag("" HAVE_NO_UNDEFINED)
++     set(CMAKE_REQUIRED_FLAGS ${ORIG_CMAKE_REQUIRED_FLAGS})
++     if(HAVE_NO_UNDEFINED AND NOT (USE_CLANG AND WINDOWS))
++-      list(APPEND EXTRA_LDFLAGS_BUILD "-Wl,--no-undefined")
+++      list(APPEND EXTRA_LDFLAGS_BUILD "-Wl,--no-undefined -lrga")
++     endif()
++   endif()
++
++diff --git a/Makefile.in b/Makefile.in
++index 65ccc55..bf4e3aa 100644
++--- a/Makefile.in
+++++ b/Makefile.in
++@@ -22,7 +22,7 @@ CC      = @CC@
++ INCLUDE = @INCLUDE@
++ CFLAGS  = @BUILD_CFLAGS@
++ EXTRA_CFLAGS = @EXTRA_CFLAGS@
++-LDFLAGS = @BUILD_LDFLAGS@
+++LDFLAGS = @BUILD_LDFLAGS@ -lrga
++ EXTRA_LDFLAGS = @EXTRA_LDFLAGS@
++ LIBTOOL = @LIBTOOL@
++ INSTALL = @INSTALL@
++diff --git a/src/video/kmsdrm/SDL_kmsdrmopengles.c b/src/video/kmsdrm/SDL_kmsdrmopengles.c
++index 017372c..cff1b25 100644
++--- a/src/video/kmsdrm/SDL_kmsdrmopengles.c
+++++ b/src/video/kmsdrm/SDL_kmsdrmopengles.c
++@@ -30,10 +30,14 @@
++ #include "SDL_kmsdrmopengles.h"
++ #include "SDL_kmsdrmdyn.h"
++ #include <errno.h>
+++#include<stdbool.h>
++ 
++ #ifndef EGL_PLATFORM_GBM_MESA
++ #define EGL_PLATFORM_GBM_MESA 0x31D7
++ #endif
+++
+++extern rga_info_t src_info;
+++extern rga_info_t dst_info;
++ 
++ /* EGL implementation of SDL OpenGL support */
++ 
++@@ -93,6 +97,7 @@
++     SDL_VideoData *viddata = ((SDL_VideoData *)_this->driverdata);
++     KMSDRM_FBInfo *fb_info;
++     int ret = 0;
+++    struct gbm_bo* rga_buffer = NULL;
++ 
++     /* Always wait for the previous issued flip before issuing a new one,
++        even if you do async flips. */
++@@ -143,7 +148,29 @@
++     }
++ 
++     /* Get an actual usable fb for the next front buffer. */
++-    fb_info = KMSDRM_FBFromBO(_this, windata->next_bo);
+++    //fb_info = KMSDRM_FBFromBO(_this, windata->next_bo);
+++
+++    if (src_info.fd) {
+++            close(src_info.fd);
+++        }
+++        src_info.fd = KMSDRM_gbm_bo_get_fd(windata->next_bo);
+++        dst_info.fd = viddata->rga_buffer_prime_fds[viddata->rga_buffer_index];
+++        if (c_RkRgaBlit(&src_info, &dst_info, NULL) < 0) {
+++            SDL_LogError(SDL_LOG_CATEGORY_VIDEO,
+++                            "Failed to rga blit\n");
+++        }
+++
+++        rga_buffer = viddata->rga_buffers[viddata->rga_buffer_index];
+++        fb_info = KMSDRM_FBFromBO(_this, rga_buffer);
+++
+++        if (!fb_info) {
+++         SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Could not get a framebuffer");
+++         return 0;
+++        }
+++
+++        viddata->rga_buffer_index = (viddata->rga_buffer_index + 1) % RGA_BUFFERS_MAX;
+++    
+++    
++     if (!fb_info) {
++         SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Could not get a framebuffer");
++         return 0;
++
++diff --git a/src/video/kmsdrm/SDL_kmsdrmsym.h b/src/video/kmsdrm/SDL_kmsdrmsym.h
++index 6956232..6d8b3fd 100644
++--- a/src/video/kmsdrm/SDL_kmsdrmsym.h
+++++ b/src/video/kmsdrm/SDL_kmsdrmsym.h
++@@ -133,6 +133,8 @@
++ SDL_KMSDRM_SYM(struct gbm_bo *,gbm_surface_lock_front_buffer,(struct gbm_surface *surf))
++ SDL_KMSDRM_SYM(void,gbm_surface_release_buffer,(struct gbm_surface *surf, struct gbm_bo *bo))
++ 
+++SDL_KMSDRM_SYM(int,gbm_bo_get_fd,(struct gbm_bo *bo))
+++
++ SDL_KMSDRM_SYM_OPT(uint64_t,gbm_bo_get_modifier,(struct gbm_bo *bo))
++ SDL_KMSDRM_SYM_OPT(int,gbm_bo_get_plane_count,(struct gbm_bo *bo))
++ SDL_KMSDRM_SYM_OPT(uint32_t,gbm_bo_get_offset,(struct gbm_bo *bo, int plane))
++
++diff --git a/src/video/kmsdrm/SDL_kmsdrmvideo.c b/src/video/kmsdrm/SDL_kmsdrmvideo.c
++index f7e7648..144f8f9 100644
++--- a/src/video/kmsdrm/SDL_kmsdrmvideo.c
+++++ b/src/video/kmsdrm/SDL_kmsdrmvideo.c
++@@ -44,6 +44,7 @@
++ #include "SDL_kmsdrmopengles.h"
++ #include "SDL_kmsdrmmouse.h"
++ #include "SDL_kmsdrmdyn.h"
+++#include <sys/ioctl.h>
++ #include "SDL_kmsdrmvulkan.h"
++ #include <sys/stat.h>
++ #include <sys/param.h>
++@@ -51,6 +52,7 @@
++ #include <dirent.h>
++ #include <poll.h>
++ #include <errno.h>
+++#include<stdbool.h>
++
++ #ifdef __OpenBSD__
++ static SDL_bool openbsd69orgreater = SDL_FALSE;
++@@ -70,6 +72,9 @@
++ #ifndef EGL_PLATFORM_GBM_MESA
++ #define EGL_PLATFORM_GBM_MESA 0x31D7
++ #endif
+++
+++rga_info_t src_info = {0};
+++rga_info_t dst_info = {0};
++
++ static int
++ check_modestting(int devindex)
++@@ -330,5 +335,45 @@
++     SDL_free(fb_info);
++ }
++
+++static void
+++KMSDRM_InitRotateBuffer(_THIS, int frameWidth, int frameHeight)
+++{
+++    int l_frameHeight;
+++    SDL_VideoData *viddata = ((SDL_VideoData *)_this->driverdata);
+++
+++    // initialize 2D raster graphic acceleration unit (RGA)
+++    c_RkRgaInit();
+++
+++    l_frameHeight = frameHeight;
+++    if(l_frameHeight % 32 != 0) {
+++    l_frameHeight = (frameHeight + 32) & (~31);
+++    }
+++
+++    // create buffers for RGA with adjusted stride
+++    for (int i = 0; i < RGA_BUFFERS_MAX; ++i)
+++    {
+++        viddata->rga_buffers[i] = KMSDRM_gbm_bo_create(viddata->gbm_dev,
+++            frameWidth, l_frameHeight,
+++            GBM_FORMAT_XRGB8888, GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING);
+++        assert(viddata->rga_buffers[i]);
+++
+++        viddata->rga_buffer_prime_fds[i] = KMSDRM_gbm_bo_get_fd(viddata->rga_buffers[i]);
+++    }
+++    viddata->rga_buffer_index = 0;
+++
+++    // setup rotation
+++    src_info.fd = -1;
+++    src_info.mmuFlag = 1;
+++    src_info.rotation = HAL_TRANSFORM_ROT_270;
+++
+++    // swap width and height and adjust stride here because our source buffer is 480x854
+++    rga_set_rect(&src_info.rect, 0, 0, frameHeight, frameWidth, l_frameHeight, frameWidth, RK_FORMAT_BGRA_8888);
+++
+++    dst_info.fd = -1;
+++    dst_info.mmuFlag = 1;
+++
+++    rga_set_rect(&dst_info.rect, 0, 0, frameWidth, frameHeight, frameWidth, frameHeight, RK_FORMAT_BGRA_8888);
+++}
+++
++ KMSDRM_FBInfo *KMSDRM_FBFromBO(_THIS, struct gbm_bo *bo)
++ {
++@@ -687,8 +732,8 @@
++     modedata->mode_index = mode_index;
++
++     display.driverdata = dispdata;
++-    display.desktop_mode.w = dispdata->mode.hdisplay;
++-    display.desktop_mode.h = dispdata->mode.vdisplay;
+++    display.desktop_mode.w = dispdata->mode.vdisplay;
+++    display.desktop_mode.h = dispdata->mode.hdisplay;
++     display.desktop_mode.refresh_rate = dispdata->mode.vrefresh;
++     display.desktop_mode.format = SDL_PIXELFORMAT_ARGB8888;
++     display.desktop_mode.driverdata = modedata;
++@@ -964,7 +1009,8 @@
++        or SetWindowFullscreen, send a fake event for now since the actual
++        recreation is deferred */
++     KMSDRM_GetModeToSet(window, &mode);
++-    SDL_SendWindowEvent(window, SDL_WINDOWEVENT_RESIZED, mode.hdisplay, mode.vdisplay);
+++    SDL_SendWindowEvent(window, SDL_WINDOWEVENT_RESIZED, mode.vdisplay, mode.hdisplay);
+++
++ }
++
++ /* This determines the size of the fb, which comes from the GBM surface
++@@ -1000,13 +1046,13 @@
++        mode that's set in sync with what SDL_video.c thinks is set */
++     KMSDRM_GetModeToSet(window, &dispdata->mode);
++
++-    display->current_mode.w = dispdata->mode.hdisplay;
++-    display->current_mode.h = dispdata->mode.vdisplay;
+++    display->current_mode.w = dispdata->mode.vdisplay;
+++    display->current_mode.h = dispdata->mode.hdisplay;
++     display->current_mode.refresh_rate = dispdata->mode.vrefresh;
++     display->current_mode.format = SDL_PIXELFORMAT_ARGB8888;
++
++     windata->gs = KMSDRM_gbm_surface_create(viddata->gbm_dev,
++-                                            dispdata->mode.hdisplay, dispdata->mode.vdisplay,
+++                                            dispdata->mode.vdisplay, dispdata->mode.hdisplay,
++                                             surface_fmt, surface_flags);
++
++     if (!windata->gs) {
++@@ -1030,7 +1076,7 @@
++     ret = SDL_EGL_MakeCurrent(_this, windata->egl_surface, egl_context);
++
++     SDL_SendWindowEvent(window, SDL_WINDOWEVENT_RESIZED,
++-                        dispdata->mode.hdisplay, dispdata->mode.vdisplay);
+++                        dispdata->mode.vdisplay, dispdata->mode.hdisplay);
++
++     windata->egl_surface_dirty = SDL_FALSE;
++
++@@ -1116,8 +1162,8 @@
++             modedata->mode_index = i;
++         }
++
++-        mode.w = conn->modes[i].hdisplay;
++-        mode.h = conn->modes[i].vdisplay;
+++        mode.w = conn->modes[i].vdisplay;
+++        mode.h = conn->modes[i].hdisplay;
++         mode.refresh_rate = conn->modes[i].vrefresh;
++         mode.format = SDL_PIXELFORMAT_ARGB8888;
++         mode.driverdata = modedata;
++@@ -1229,6 +1275,13 @@
++     /*********************************************************************/
++     SDL_free(window->driverdata);
++     window->driverdata = NULL;
+++        for (int i = 0; i < RGA_BUFFERS_MAX; ++i) {
+++            close(viddata->rga_buffer_prime_fds[i]);
+++        }
+++        if (src_info.fd) {
+++            close(src_info.fd);
+++        }
+++        c_RkRgaDeInit();
++ }
++
++ /**********************************************************************/
++@@ -1248,6 +1301,7 @@
++     NativeDisplayType egl_display;
++     drmModeModeInfo *mode;
++     int ret = 0;
+++    SDL_DisplayData *data;
++
++     /* Allocate window internal data */
++     windata = (SDL_WindowData *)SDL_calloc(1, sizeof(SDL_WindowData));
++@@ -1356,6 +1410,9 @@
++     SDL_SetMouseFocus(window);
++     SDL_SetKeyboardFocus(window);
++
+++        data = (SDL_DisplayData *) SDL_GetDisplayForWindow(window)->driverdata;
+++        KMSDRM_InitRotateBuffer(_this, data->mode.hdisplay, data->mode.vdisplay);
+++
++     /* Tell the app that the window has moved to top-left. */
++     SDL_SendWindowEvent(window, SDL_WINDOWEVENT_MOVED, 0, 0);
++
++
++diff --git a/src/video/kmsdrm/SDL_kmsdrmvideo.h b/src/video/kmsdrm/SDL_kmsdrmvideo.h
++index 566fc85..10519e9 100644
++--- a/src/video/kmsdrm/SDL_kmsdrmvideo.h
+++++ b/src/video/kmsdrm/SDL_kmsdrmvideo.h
++@@ -32,6 +32,10 @@
++ #include <xf86drmMode.h>
++ #include <gbm.h>
++ #include <EGL/egl.h>
+++#include <rga/RgaApi.h>
+++#include <assert.h>
+++
+++#define RGA_BUFFERS_MAX (3)
++
++ typedef struct SDL_VideoData
++ {
++@@ -53,6 +57,10 @@ typedef struct SDL_VideoData
++        open 1 FD and create 1 gbm device. */
++     SDL_bool gbm_init;
++
+++    struct gbm_bo* rga_buffers[RGA_BUFFERS_MAX];
+++    int rga_buffer_prime_fds[RGA_BUFFERS_MAX];
+++    int rga_buffer_index;
+++
++ } SDL_VideoData;
+diff --git a/packages/multimedia/SDL2/patches/OdroidGoAdvance/0006-KMSDRM-Also-rotate-the-cursor.patch b/packages/multimedia/SDL2/patches/OdroidGoAdvance/0006-KMSDRM-Also-rotate-the-cursor.patch
+new file mode 100644
+index 0000000000..1ade9cbaf5
+--- /dev/null
++++ b/packages/multimedia/SDL2/patches/OdroidGoAdvance/0006-KMSDRM-Also-rotate-the-cursor.patch
+@@ -0,0 +1,88 @@
++From e3faf45fbcf6d274243d5dd1edbd59cfdfa7636a Mon Sep 17 00:00:00 2001
++From: Johnny on Flame <johnnyonflame@hotmail.com>
++Date: Tue, 15 Feb 2022 02:17:17 -0300
++Subject: [PATCH] KMSDRM: Also rotate the cursor.
++
++---
++ src/video/kmsdrm/SDL_kmsdrmmouse.c | 14 +++++++-------
++ 1 file changed, 7 insertions(+), 7 deletions(-)
++
++diff --git a/src/video/kmsdrm/SDL_kmsdrmmouse.c b/src/video/kmsdrm/SDL_kmsdrmmouse.c
++index b22fc8e..c9d7700 100644
++--- a/src/video/kmsdrm/SDL_kmsdrmmouse.c
+++++ b/src/video/kmsdrm/SDL_kmsdrmmouse.c
++@@ -156,6 +156,7 @@
++     uint8_t *src_row;
++
++     int i;
+++    int j;
++     int ret;
++
++     if (!curdata || !dispdata->cursor_bo) {
++@@ -176,8 +177,10 @@
++
++     /* Copy from the cursor buffer to a buffer that we can dump to the GBM BO. */
++     for (i = 0; i < curdata->h; i++) {
++-        src_row = &((uint8_t *)curdata->buffer)[i * curdata->w * 4];
++-        SDL_memcpy(ready_buffer + (i * bo_stride), src_row, (size_t)4 * curdata->w);
+++        for (j = 0; j < curdata->w; j++) {
+++            src_row = ((uint32_t*)curdata->buffer)[i * curdata->w + j];
+++            SDL_memcpy(ready_buffer + ((curdata->w - j + 1) * bo_stride) + i, &src_row, 4);
+++        }
++     }
++
++     /* Dump the cursor buffer to our GBM BO. */
++@@ -216,10 +216,10 @@ KMSDRM_DumpCursorToBO(SDL_VideoDisplay *display, SDL_Cursor *cursor)
++     bo_handle = KMSDRM_gbm_bo_get_handle(dispdata->cursor_bo).u32;
++     if (curdata->hot_x == 0 && curdata->hot_y == 0) {
++         ret = KMSDRM_drmModeSetCursor(viddata->drm_fd, dispdata->crtc->crtc_id,
++-                                      bo_handle, dispdata->cursor_w, dispdata->cursor_h);
+++                                      bo_handle, dispdata->cursor_h, dispdata->cursor_w);
++     } else {
++         ret = KMSDRM_drmModeSetCursor2(viddata->drm_fd, dispdata->crtc->crtc_id,
++-                                       bo_handle, dispdata->cursor_w, dispdata->cursor_h, curdata->hot_x, curdata->hot_y);
+++                                       bo_handle, dispdata->cursor_h, dispdata->cursor_w, curdata->hot_y, (curdata->w - curdata->hot_x + 1));
++     }
++
++     if (ret) {
++@@ -417,9 +417,9 @@ KMSDRM_WarpMouseGlobal(int x, int y)
++     SDL_Mouse *mouse = SDL_GetMouse();
++
++     if (mouse && mouse->cur_cursor && mouse->focus) {
++-
++         SDL_Window *window = mouse->focus;
++         SDL_DisplayData *dispdata = (SDL_DisplayData *)SDL_GetDisplayForWindow(window)->driverdata;
+++        KMSDRM_CursorData *curdata = mouse->cur_cursor->driverdata;
++
++         /* Update internal mouse position. */
++         SDL_SendMouseMotion(mouse->focus, mouse->mouseID, 0, x, y);
++@@ -428,7 +428,7 @@ KMSDRM_WarpMouseGlobal(int x, int y)
++         if (dispdata->cursor_bo) {
++             int ret = 0;
++
++-            ret = KMSDRM_drmModeMoveCursor(dispdata->cursor_bo_drm_fd, dispdata->crtc->crtc_id, x, y);
+++            ret = KMSDRM_drmModeMoveCursor(dispdata->cursor_bo_drm_fd, dispdata->crtc->crtc_id, y, dispdata->mode.vdisplay + curdata->w - x);
++
++             if (ret) {
++                 SDL_SetError("drmModeMoveCursor() failed.");
++@@ -484,16 +484,16 @@ KMSDRM_MoveCursor(SDL_Cursor * cursor)
++     /* We must NOT call SDL_SendMouseMotion() here or we will enter recursivity!
++        That's why we move the cursor graphic ONLY. */
++     if (mouse && mouse->cur_cursor && mouse->focus) {
++-
++         SDL_Window *window = mouse->focus;
++         SDL_DisplayData *dispdata = (SDL_DisplayData *)SDL_GetDisplayForWindow(window)->driverdata;
+++        KMSDRM_CursorData *curdata = mouse->cur_cursor->driverdata;
++
++         if (!dispdata->cursor_bo) {
++             SDL_SetError("Cursor not initialized properly.");
++             return;
++         }
++
++-        ret = KMSDRM_drmModeMoveCursor(dispdata->cursor_bo_drm_fd, dispdata->crtc->crtc_id, mouse->x, mouse->y);
+++        ret = KMSDRM_drmModeMoveCursor(dispdata->cursor_bo_drm_fd, dispdata->crtc->crtc_id, mouse->y, dispdata->mode.vdisplay - curdata->w - mouse->x);
++
++         if (ret) {
++             SDL_SetError("drmModeMoveCursor() failed.");
++--
++2.30.2
+diff --git a/packages/multimedia/SDL2/patches/Rockchip/0001-kmsdrm-Workaround-missing-gbm_bo_get_offset-and-SDL_.patch b/packages/multimedia/SDL2/patches/Rockchip/0001-kmsdrm-Workaround-missing-gbm_bo_get_offset-and-SDL_.patch
+new file mode 100644
+index 0000000000..21701c330f
+--- /dev/null
++++ b/packages/multimedia/SDL2/patches/Rockchip/0001-kmsdrm-Workaround-missing-gbm_bo_get_offset-and-SDL_.patch
+@@ -0,0 +1,45 @@
++diff --git a/src/video/SDL_egl.c b/src/video/SDL_egl.c
++index 87d693e8d..891d588c4 100644
++--- a/src/video/SDL_egl.c
+++++ b/src/video/SDL_egl.c
++@@ -1032,7 +1032,7 @@ SDL_EGL_CreateContext(_THIS, EGLSurface egl_surface)
++         return NULL;
++     }
++ 
++-    _this->egl_data->egl_swapinterval = 0;
+++    _this->egl_data->egl_swapinterval = 1;
++ 
++     if (SDL_EGL_MakeCurrent(_this, egl_surface, egl_context) < 0) {
++         /* Save the SDL error set by SDL_EGL_MakeCurrent */
++--- a/src/video/kmsdrm/SDL_kmsdrmopengles.c
+++++ b/src/video/kmsdrm/SDL_kmsdrmopengles.c
++@@ -41,11 +41,17 @@
++ {
++     /* if SDL was _also_ built with the Raspberry Pi driver (so we're
++        definitely a Pi device), default to GLES2. */
++-#ifdef SDL_VIDEO_DRIVER_RPI
++-    *mask = SDL_GL_CONTEXT_PROFILE_ES;
++-    *major = 2;
++-    *minor = 0;
+++    /* JohnnyonFlame: We want to use GLESv2 as a default for compatibility
+++       with SDL 2.0.10 builds, but offer the ability to use the OpenGL defaults
+++       if ever needed. */
+++#ifndef SDL_VIDEO_DRIVER_RPI
+++    if (!SDL_getenv("SDL_DEFAULT_CONTEXT_PROFILE"))
++ #endif
+++    {
+++        *mask = SDL_GL_CONTEXT_PROFILE_ES;
+++        *major = 2;
+++        *minor = 0;
+++    }
++ }
++ 
++ int KMSDRM_GLES_LoadLibrary(_THIS, const char *path)
++@@ -73,6 +79,7 @@
++     int KMSDRM_GLES_SetSwapInterval(_THIS, int interval)
++ {
++ 
+++  interval = 1;
++     if (!_this->egl_data) {
++         return SDL_SetError("EGL not initialized");
++     }
+diff --git a/packages/virtual/image/package.mk b/packages/virtual/image/package.mk
+index f1cb72a8f7..7da473c532 100644
+--- a/packages/virtual/image/package.mk
++++ b/packages/virtual/image/package.mk
+@@ -62,4 +62,6 @@ fi
+ # NTFS programs for all except RPi until RPi is updated to kernel > 6.18
+ [ ! "${PROJECT}" = "RPi" ] && [ "${PROJECT}" != "Amlogic-ce" ] && PKG_DEPENDS_TARGET+=" ntfsprogs-plus"
+ 
++PKG_DEPENDS_TARGET+=" duckstation"
++
+ true
+diff --git a/projects/Amlogic-ce/packages/mediacenter/kodi/config/appliance.xml b/projects/Amlogic-ce/packages/mediacenter/kodi/config/appliance.xml
+index afa3fd03fc..d78358d894 100644
+--- a/projects/Amlogic-ce/packages/mediacenter/kodi/config/appliance.xml
++++ b/projects/Amlogic-ce/packages/mediacenter/kodi/config/appliance.xml
+@@ -46,6 +46,14 @@
+         </setting>
+       </group>
+     </category>
++    <category id="input">
++      <group id="2">
++        <!-- A controller-only box can't answer "New controller detected", unknown pads get a generated map instead -->
++        <setting id="input.asknewcontrollers">
++          <default>false</default>
++        </setting>
++      </group>
++    </category>
+   </section>
+ 
+   <section id="services">
+diff --git a/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk b/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk
+index 813fd9df6f..f133c3b0f0 100644
+--- a/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk
++++ b/projects/Amlogic-ce/packages/mediacenter/kodi/package.mk
+@@ -373,6 +373,7 @@ post_makeinstall_target() {
+   cp ${PKG_DIR}/scripts/kodi-safe-mode ${INSTALL}/usr/lib/kodi
+   cp ${PKG_DIR}/scripts/kodi-waitonnetwork ${INSTALL}/usr/lib/kodi
+   cp ${PKG_DIR}/scripts/kodi.sh ${INSTALL}/usr/lib/kodi
++  cp ${PKG_DIR}/scripts/kodi-gamepad-buttonmap ${INSTALL}/usr/lib/kodi
+ 
+   # Configure safe mode triggers - default 5 restarts within 900 seconds/15 minutes
+   sed -e "s|@KODI_MAX_RESTARTS@|${KODI_MAX_RESTARTS:-5}|g" \
+@@ -450,6 +451,10 @@ post_makeinstall_target() {
+   if [ -n "${DISTRO_PKG_SETTINGS}" ]; then
+     xmlstarlet ed -L --subnode "/addons" -t elem -n "addon" -v "${DISTRO_PKG_SETTINGS_ID}" ${ADDON_MANIFEST}
+   fi
++  # Controllers are the only input: joystick support must never be disabled
++  xmlstarlet ed -L -d "/addons/addon[text()='peripheral.joystick']/@optional" ${ADDON_MANIFEST}
++  # Kodi launcher installed by the duckstation package
++  xmlstarlet ed -L --subnode "/addons" -t elem -n "addon" -v "script.program.duckstation" ${ADDON_MANIFEST}
+ 
+   # more binaddons cross compile badness meh
+   sed -e "s:INCLUDE_DIR /usr/include/kodi:INCLUDE_DIR ${SYSROOT_PREFIX}/usr/include/kodi:g" \
+@@ -475,6 +480,5 @@ post_install() {
+   enable_service kodi-poweroff.service
+   enable_service kodi-reboot.service
+   enable_service kodi-waitonnetwork.service
+-  enable_service kodi.service
+   enable_service kodi-cleanpackagecache.service
+ }
+diff --git a/projects/Amlogic-ce/packages/mediacenter/kodi/scripts/kodi-gamepad-buttonmap b/projects/Amlogic-ce/packages/mediacenter/kodi/scripts/kodi-gamepad-buttonmap
+new file mode 100755
+index 0000000000..89f5f53378
+--- /dev/null
++++ b/projects/Amlogic-ce/packages/mediacenter/kodi/scripts/kodi-gamepad-buttonmap
+@@ -0,0 +1,156 @@
++#!/usr/bin/python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++#
++# Generate a peripheral.joystick (udev driver) button map for a gamepad that
++# has none yet, so Kodi can be navigated with any controller out of the box.
++# Called from udev: kodi-gamepad-buttonmap /dev/input/eventX
++#
++# Button/axis indices are computed exactly like peripheral.joystick's
++# src/api/udev/JoystickUdev.cpp GetProperties(): every EV_KEY code < KEY_MAX
++# that the device has gets the next button index, every EV_ABS code < ABS_MISC
++# with max > min gets the next axis index. Features are assigned from the
++# kernel gamepad codes (Documentation/input/gamepad.rst), with a positional
++# fallback for generic HID pads.
++
++import fcntl, os, re, struct, sys
++from xml.sax.saxutils import quoteattr
++
++OUT_DIR = "/storage/.kodi/userdata/addon_data/peripheral.joystick/resources/buttonmaps/xml/udev"
++ADDON_DIR = "/usr/share/kodi/addons/peripheral.joystick/resources/buttonmaps/xml/udev"
++
++KEY_MAX, ABS_MISC = 0x2ff, 0x28
++EV_KEY, EV_ABS = 0x01, 0x03
++
++def _ioc_read(nr, size):
++    return (2 << 30) | (size << 16) | (ord("E") << 8) | nr
++
++def _ioctl(fd, req, size):
++    return fcntl.ioctl(fd, req, bytes(size))
++
++def _bits(buf):
++    n = int.from_bytes(buf, "little")
++    return {i for i in range(len(buf) * 8) if n >> i & 1}
++
++def probe(path):
++    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
++    try:
++        name = _ioctl(fd, _ioc_read(0x06, 64), 64).split(b"\0", 1)[0].decode("utf-8", "replace")
++        _bus, vid, pid, _ver = struct.unpack("4H", _ioctl(fd, _ioc_read(0x02, 8), 8))
++        keys = _bits(_ioctl(fd, _ioc_read(0x20 + EV_KEY, (KEY_MAX + 8) // 8), (KEY_MAX + 8) // 8))
++        abses = _bits(_ioctl(fd, _ioc_read(0x20 + EV_ABS, 8), 8))
++        absinfo = {}
++        for code in sorted(c for c in abses if c < ABS_MISC):
++            try:
++                _v, mn, mx, _f, _fl, _r = struct.unpack("6i", _ioctl(fd, _ioc_read(0x40 + code, 24), 24))
++            except OSError:
++                continue
++            if mx > mn:
++                absinfo[code] = (mn, mx)
++    finally:
++        os.close(fd)
++    return name, vid, pid, keys, absinfo
++
++def build(name, vid, pid, keys, absinfo):
++    btn = {code: i for i, code in enumerate(sorted(k for k in keys if k < KEY_MAX))}
++    axis = {code: i for i, code in enumerate(sorted(absinfo))}
++    feats, axis_cfg = {}, {}
++
++    def button(feature, *codes):
++        for c in codes:
++            if c in btn and feature not in feats:
++                feats[feature] = '<feature name="%s" button="%d"/>' % (feature, btn[c])
++                return True
++        return False
++
++    def stick(feature, x, y):
++        if x in axis and y in axis:
++            feats[feature] = ('<feature name="%s"><up axis="-%d"/><down axis="+%d"/>'
++                              '<right axis="+%d"/><left axis="-%d"/></feature>'
++                              % (feature, axis[y], axis[y], axis[x], axis[x]))
++
++    def trigger(feature, code):
++        if code in axis and feature not in feats:
++            feats[feature] = '<feature name="%s" axis="+%d"/>' % (feature, axis[code])
++            if absinfo[code][0] >= 0:  # 0..max trigger, rests at -1 after normalisation
++                axis_cfg[axis[code]] = '<axis index="%d" center="-1" range="2"/>' % axis[code]
++
++    if 0x130 in btn:  # BTN_SOUTH: driver follows the kernel gamepad spec
++        button("a", 0x130); button("b", 0x131)
++        button("x", 0x133); button("y", 0x134)   # BTN_X / BTN_Y (xpad layout)
++        button("leftbumper", 0x136); button("rightbumper", 0x137)
++        button("back", 0x13a); button("start", 0x13b); button("guide", 0x13c)
++        button("leftthumb", 0x13d); button("rightthumb", 0x13e)
++        if 0x03 in axis or 0x04 in axis:         # sticks on X/Y + RX/RY, triggers on Z/RZ
++            trigger("lefttrigger", 0x02); trigger("righttrigger", 0x05)
++        button("lefttrigger", 0x138); button("righttrigger", 0x139)
++    else:  # generic HID joystick buttons: positional guess, good enough for UI
++        order = ["a", "b", "x", "y", "leftbumper", "rightbumper", "lefttrigger",
++                 "righttrigger", "back", "start", "leftthumb", "rightthumb"]
++        generic = sorted(c for c in btn if 0x120 <= c <= 0x12f)
++        for feature, code in zip(order, generic):
++            button(feature, code)
++
++    # D-pad: BTN_DPAD_*, xpad dpad_to_buttons (BTN_TRIGGER_HAPPY1-4), or hat axes
++    for f, codes in (("up", (0x220, 0x2c2)), ("down", (0x221, 0x2c3)),
++                     ("left", (0x222, 0x2c0)), ("right", (0x223, 0x2c1))):
++        button(f, *codes)
++    if 0x10 in axis and 0x11 in axis:
++        hx, hy = axis[0x10], axis[0x11]
++        feats.setdefault("up", '<feature name="up" axis="-%d"/>' % hy)
++        feats.setdefault("down", '<feature name="down" axis="+%d"/>' % hy)
++        feats.setdefault("left", '<feature name="left" axis="-%d"/>' % hx)
++        feats.setdefault("right", '<feature name="right" axis="+%d"/>' % hx)
++
++    stick("leftstick", 0x00, 0x01)
++    if 0x03 in axis and 0x04 in axis:
++        stick("rightstick", 0x03, 0x04)
++    else:
++        stick("rightstick", 0x02, 0x05)            # generic HID: right stick on Z/RZ
++
++    if "a" not in feats:
++        return None
++
++    attrs = 'name=%s provider="udev" vid="%04X" pid="%04X" buttoncount="%d" axiscount="%d"' % (
++        quoteattr(name), vid, pid, len(btn), len(axis))
++    cfg = "".join("\n            " + axis_cfg[i] for i in sorted(axis_cfg))
++    body = "".join("\n            " + feats[f] for f in sorted(feats))
++    return ('<?xml version="1.0" encoding="UTF-8"?>\n<buttonmap>\n'
++            '    <device %s>\n        <configuration>\n'
++            '            <appearance id="game.controller.default"/>%s\n'
++            '        </configuration>\n        <controller id="game.controller.default">%s\n'
++            '        </controller>\n    </device>\n</buttonmap>\n') % (attrs, cfg, body)
++
++def filename(name, vid, pid, nbtn, nax):
++    base = re.sub(r"[^A-Za-z0-9_.-]", "_", name)[:50]
++    return "%s_v%04X_p%04X_%db_%da.xml" % (base, vid, pid, nbtn, nax)
++
++def main():
++    name, vid, pid, keys, absinfo = probe(sys.argv[1])
++    xml = build(name, vid, pid, keys, absinfo)
++    if xml is None:
++        return
++    nbtn = len([k for k in keys if k < KEY_MAX])
++    path = os.path.join(OUT_DIR, filename(name, vid, pid, nbtn, len(absinfo)))
++    if os.path.exists(path):   # never overwrite a map the user (re)configured in Kodi
++        return
++    # leave devices alone that peripheral.joystick already ships a map for
++    sig = 'name=%s provider="udev"' % quoteattr(name)
++    counts = 'buttoncount="%d" axiscount="%d"' % (nbtn, len(absinfo))
++    try:
++        for f in os.listdir(ADDON_DIR):
++            with open(os.path.join(ADDON_DIR, f), errors="replace") as fh:
++                head = fh.read(512)
++            if sig in head and counts in head:
++                return
++    except OSError:
++        pass
++    os.makedirs(OUT_DIR, exist_ok=True)
++    with open(path + ".tmp", "w") as f:
++        f.write(xml)
++    os.rename(path + ".tmp", path)
++
++if __name__ == "__main__":
++    try:
++        main()
++    except Exception as e:  # never fail the udev event
++        print("kodi-gamepad-buttonmap: %s" % e, file=sys.stderr)
+diff --git a/projects/Amlogic-ce/packages/mediacenter/kodi/udev.d/99-kodi-gamepad-buttonmap.rules b/projects/Amlogic-ce/packages/mediacenter/kodi/udev.d/99-kodi-gamepad-buttonmap.rules
+new file mode 100644
+index 0000000000..9fd01c40d5
+--- /dev/null
++++ b/projects/Amlogic-ce/packages/mediacenter/kodi/udev.d/99-kodi-gamepad-buttonmap.rules
+@@ -0,0 +1,2 @@
++# Create a peripheral.joystick button map for gamepads Kodi has no map for, so any controller can navigate Kodi
++ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_JOYSTICK}=="1", RUN+="/usr/lib/kodi/kodi-gamepad-buttonmap $devnode"
+-- 
+2.56.1
+

@@ -1,13 +1,15 @@
-From 628562fabdb2bbb7a4de0152a842d13cb1b33540 Mon Sep 17 00:00:00 2001
+From 2858dfbde8d46c0f5dc6e12d94c385d07e210740 Mon Sep 17 00:00:00 2001
 From: Menno van der Graaf <mennovandergraaf@hotmail.com>
 Date: Thu, 1 Oct 2026 21:34:10 +0200
-Subject: [PATCH 1/2] Bump Amlogic common drivers for X98Q Devicetree
+Subject: [PATCH 1/3] Bump Amlogic common drivers for X98Q Devicetree
 
 Also fix the talloc download.
+Also disable all CoreELEC images other than Generic.
 ---
  packages/devel/talloc/package.mk                               | 3 ++-
+ projects/Amlogic-ce/devices/Amlogic-no/options                 | 2 +-
  .../packages/linux-drivers/amlogic/common_drivers/package.mk   | 2 +-
- 2 files changed, 3 insertions(+), 2 deletions(-)
+ 3 files changed, 4 insertions(+), 3 deletions(-)
 
 diff --git a/packages/devel/talloc/package.mk b/packages/devel/talloc/package.mk
 index f7dc3dd479..4f68d60c88 100644
@@ -23,18 +25,32 @@ index f7dc3dd479..4f68d60c88 100644
  PKG_DEPENDS_TARGET="toolchain"
  PKG_LONGDESC="talloc is a hierarchical, reference counted memory pool system with destructors"
  
+diff --git a/projects/Amlogic-ce/devices/Amlogic-no/options b/projects/Amlogic-ce/devices/Amlogic-no/options
+index da78345169..0864d8903c 100644
+--- a/projects/Amlogic-ce/devices/Amlogic-no/options
++++ b/projects/Amlogic-ce/devices/Amlogic-no/options
+@@ -148,7 +148,7 @@
+     ENTWARE_ARCH="aarch64-k3.10"
+ 
+   # CoreELEC Subdevices
+-    SUBDEVICES="Khadas_VIM4 Khadas_VIM1S Odroid_C4 Odroid_C5 Odroid_N2 Radxa_Zero Radxa_Zero2 Alta Solitude"
++    SUBDEVICES=""   # only build the Generic image
+ 
+   # TEE supported SoC
+     TEE_SOC="S928X A311D2 S905W2 S905X4 S905Y4 S905X5M S905X5 S905X5L S905Y5 S905A"
 diff --git a/projects/Amlogic-ce/packages/linux-drivers/amlogic/common_drivers/package.mk b/projects/Amlogic-ce/packages/linux-drivers/amlogic/common_drivers/package.mk
-index f3740e3511..7f6d65ddf6 100644
+index 4b15c5c38c..55a6bf5664 100644
 --- a/projects/Amlogic-ce/packages/linux-drivers/amlogic/common_drivers/package.mk
 +++ b/projects/Amlogic-ce/packages/linux-drivers/amlogic/common_drivers/package.mk
 @@ -2,7 +2,7 @@
  # Copyright (C) 2024-present Team CoreELEC (https://coreelec.org)
  
  PKG_NAME="common_drivers"
--PKG_VERSION="cc3de300e3c6c7c4ec626a0d8c9250cabf5cadbf"
-+PKG_VERSION="1135ee7ec4ddb44ff8e5f3cc2f576c9ab2e5400c"
+-PKG_VERSION="6a8cb70154c0d76e80146a9e0a109617a37ea32d"
++PKG_VERSION="1e29da9203ee5d0556e28bb833a61a4566b1be15"
  PKG_SHA256=""
  PKG_LICENSE="GPL-2.0+ OR MIT"
  PKG_SITE="https://coreelec.org"
 -- 
-2.55.0
+2.56.1
+

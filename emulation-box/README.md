@@ -9,44 +9,29 @@ For now, [CoreELEC](https://coreelec.org/) seems to have great support for these
 
 ## Building CoreELEC
 
-Turns out I needed a custom device tree, which I have [commited here](https://github.com/Mercotui/CoreELEC_common_drivers/commit/ea2e9c460a9d292e1db97e48dfe6ffea3bae66dc).
-To add that device tree and the Duckstation emulator to CoreELEC,
-and to boot into Duckstation instead of Kodi, apply the patches generated against the `coreelec-22` branch commit `26746fe2ba`:
+First apply the patches generated against the `coreelec-22` branch, on commit `b8fc31f312`:
 
 ```bash
-0001-Bump-Amlogic-common-drivers-for-X98Q-Devicetree.patch
-0002-Add-duckstation-and-SDL2.patch
-0003-Boot-into-DuckStation-instead-of-Kodi.patch
-0004-Play-DuckStation-audio-over-ALSA-HDMI.patch
+git clone git@github.com:CoreELEC/CoreELEC.git
+cd CoreELEC
+git checkout b8fc31f312
+git am ../*.patch 
 ```
 
-The device boots directly into Duckstation, and Kodi does not start.
-If you quit Duckstation from its menu, Kodi starts, and you can change the system configuration.
-To go back to Duckstation from Kodi, use SSH:
+I build on a remote machine, easiest way to copy over the sources is:
 
 ```bash
-systemctl start duckstation
+rsync -avz --delete --progress   --exclude 'build.*' --exclude 'CoreELEC-*.img.gz' --exclude 'target/' --exclude 'sources/' ~/Workspace/playstation-revival/emulation-box/  <remote>:~/Workspace/playstation-revival/emulation-box/
 ```
 
-Then use the container with all the needed build tools:
+Then build the container with all the needed build tools, and create the image:
 
 ```bash
 podman build -t coreelec-builder -f coreelec-build.containerfile .
-podman run --rm -it --userns=keep-id -v ./CoreELEC:/home/builder/CoreELEC:Z coreelec-builder
-cd CoreELEC
+podman run --rm --userns=keep-id -v ./CoreELEC:/home/builder/CoreELEC:z -w /home/builder/CoreELEC coreelec-builder make image
 ```
 
-And build the CoreELEC image for a X98Q:
-
-```bash
-PROJECT=Amlogic-ce DEVICE=Amlogic-no ARCH=aarch64 make image
-```
-
-Note: to clean build a package use:
-
-```bash
-PROJECT=Amlogic-ce DEVICE=Amlogic-no ARCH=aarch64 ./scripts/clean <package>
-```
+Note: to clean build a package use `./scripts/clean <package>`
 
 The resulting firmware image should then be named something like:
 
@@ -69,4 +54,29 @@ Then make sure to select the right device tree:
 cp <media>/COREELEC/device_trees/<device>.dtb <media>/COREELEC/dtb.img
 ```
 
-Then optionally enable SSH:
+## Seting up games
+
+After ripping your ROMs and dumping your console's BIOS, you can create a folder structure like:
+
+```
+ps1-dump
+├── bios
+│   └── bios.bin
+├── covers
+│   ├── SLES-02088.jpg
+│   ├── <all game codes you care about>
+│   └── SLES-02733.jpg
+└── <game roms>
+```
+
+The cover pictures can come from a repo like [xlenore's psx-covers](https://github.com/xlenore/psx-covers).
+
+Then to deploy this on the CoreELEC system:
+
+```bash
+sudo rsync -ah --info=progress2 ps1-dump <media>/STORAGE/roms/
+sync
+```
+
+Note: you will need to boot the flashed CoreELEC image once, so that the storage partition is initialized.
+Also when inserting the boot-media back into your PC, you might need to manually mount the storage partition.
