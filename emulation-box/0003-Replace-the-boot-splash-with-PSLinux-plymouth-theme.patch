@@ -1,0 +1,326 @@
+From 75d1dd7d527935a2c460ee6092a46d32d323085d Mon Sep 17 00:00:00 2001
+From: Menno van der Graaf <mennovandergraaf@hotmail.com>
+Date: Sun, 13 Dec 2026 22:07:21 +0100
+Subject: [PATCH 3/3] Replace the boot splash with PSLinux plymouth theme
+
+---
+ .../tools/pslinux-splash/config/frame-config  |   5 +
+ .../tools/pslinux-splash/config/splash.conf   |   9 ++
+ .../pslinux-splash/converter/pslinux-splash.c | 153 ++++++++++++++++++
+ packages/tools/pslinux-splash/package.mk      |  29 ++++
+ ...ion-loop-and-draw-background-options.patch |  65 ++++++++
+ packages/virtual/initramfs/package.mk         |   2 +-
+ 6 files changed, 262 insertions(+), 1 deletion(-)
+ create mode 100644 packages/tools/pslinux-splash/config/frame-config
+ create mode 100644 packages/tools/pslinux-splash/config/splash.conf
+ create mode 100644 packages/tools/pslinux-splash/converter/pslinux-splash.c
+ create mode 100644 packages/tools/pslinux-splash/package.mk
+ create mode 100644 packages/tools/splash-image/patches/splash-image-0001-add-animation-loop-and-draw-background-options.patch
+
+diff --git a/packages/tools/pslinux-splash/config/frame-config b/packages/tools/pslinux-splash/config/frame-config
+new file mode 100644
+index 0000000000..a24a9e5bfe
+--- /dev/null
++++ b/packages/tools/pslinux-splash/config/frame-config
+@@ -0,0 +1,5 @@
++animation_offset_x=0
++animation_offset_y=0
++frames_per_second=25
++animation_loop=0
++animation_draw_background=0
+diff --git a/packages/tools/pslinux-splash/config/splash.conf b/packages/tools/pslinux-splash/config/splash.conf
+new file mode 100644
+index 0000000000..91ae9e9199
+--- /dev/null
++++ b/packages/tools/pslinux-splash/config/splash.conf
+@@ -0,0 +1,9 @@
++# Sourced by load_splash in init, setting SPLASHIMAGE overrules its own search.
++# An OEM splash on /flash still goes first.
++if ! ls /flash/oemsplash* /flash/progress/oemsplash* >/dev/null 2>&1; then
++  if [ "$FORCE_SPLASH" = "no" ]; then
++    SPLASHIMAGE="/splash/pslinux/frame-"
++  else
++    SPLASHIMAGE="/splash/pslinux/logo.png"
++  fi
++fi
+diff --git a/packages/tools/pslinux-splash/converter/pslinux-splash.c b/packages/tools/pslinux-splash/converter/pslinux-splash.c
+new file mode 100644
+index 0000000000..41a346d08f
+--- /dev/null
++++ b/packages/tools/pslinux-splash/converter/pslinux-splash.c
+@@ -0,0 +1,153 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Copyright (C) 2026 Menno van der Graaf
++//
++// Converts the diamond logo part of the PSLinux Plymouth theme into an
++// animation for splash-image.
++//
++// Usage: pslinux-splash <theme frames dir> <output dir>
++//
++// Output:
++//   frame-0.png     white background, restored where a frame does not draw
++//   frame-1.png ... fade from black to white, then the logo building up
++//   logo.png        the finished logo, as static splash
++
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <png.h>
++
++// theme frames used, the theme continues with a second logo after these
++#define FIRST_FRAME 10
++#define LAST_FRAME  71
++// up to this frame the theme fades a plain colour from black to white
++#define FADE_END    28
++// the logo frames only change inside this area, they are cropped to it
++// splash-image has a single offset for all frames, so it starts at 0,0
++#define CROP_WIDTH  896
++#define CROP_HEIGHT 672
++
++static void die(png_image *image, const char *path)
++{
++	fprintf(stderr, "%s: %s\n", path, image->message);
++	exit(EXIT_FAILURE);
++}
++
++static png_byte *read_frame(const char *dir, int number, png_uint_32 *width, png_uint_32 *height)
++{
++	char path[1024];
++	png_image image = { .version = PNG_IMAGE_VERSION };
++	png_byte *pixels;
++
++	snprintf(path, sizeof(path), "%s/progress-%d.png", dir, number);
++	if (!png_image_begin_read_from_file(&image, path))
++		die(&image, path);
++
++	image.format = PNG_FORMAT_RGBA;
++	pixels = malloc(PNG_IMAGE_SIZE(image));
++	if (!pixels || !png_image_finish_read(&image, NULL, pixels, 0, NULL))
++		die(&image, path);
++
++	*width = image.width;
++	*height = image.height;
++	return pixels;
++}
++
++// writes the top left width x height pixels of an image with the given stride
++static void write_frame(const char *dir, const char *name, png_byte *pixels,
++	png_uint_32 width, png_uint_32 height, png_uint_32 stride)
++{
++	char path[1024];
++	png_image image = { .version = PNG_IMAGE_VERSION, .width = width, .height = height,
++		.format = PNG_FORMAT_RGBA };
++
++	snprintf(path, sizeof(path), "%s/%s", dir, name);
++	if (!png_image_write_to_file(&image, path, 0, pixels, stride * 4, NULL))
++		die(&image, path);
++}
++
++// The theme is rendered with a dither of one level, which makes plain areas
++// compress badly. Round to steps of 4, keeping black and white exact.
++static void remove_dither(png_byte *pixels, size_t count)
++{
++	size_t i;
++
++	for (i = 0; i < count * 4; i++)
++	{
++		if (i % 4 != 3)
++		{
++			unsigned int value = (pixels[i] + 2) / 4 * 4;
++			pixels[i] = value > 255 ? 255 : value;
++		}
++	}
++}
++
++// fills the image with its most common colour
++static void flatten(png_byte *pixels, size_t count)
++{
++	size_t i, histogram[3][256] = {{0}};
++	png_byte colour[3];
++	int c, v;
++
++	for (i = 0; i < count; i++)
++		for (c = 0; c < 3; c++)
++			histogram[c][pixels[i * 4 + c]]++;
++
++	for (c = 0; c < 3; c++)
++	{
++		colour[c] = 0;
++		for (v = 1; v < 256; v++)
++			if (histogram[c][v] > histogram[c][colour[c]])
++				colour[c] = v;
++	}
++
++	for (i = 0; i < count; i++)
++		memcpy(pixels + i * 4, colour, 3);
++}
++
++int main(int argc, char **argv)
++{
++	png_uint_32 width, height;
++	png_byte *pixels;
++	char name[64];
++	int frame;
++
++	if (argc != 3)
++	{
++		fprintf(stderr, "Usage: %s <theme frames dir> <output dir>\n", argv[0]);
++		return EXIT_FAILURE;
++	}
++
++	for (frame = FIRST_FRAME; frame <= LAST_FRAME; frame++)
++	{
++		pixels = read_frame(argv[1], frame, &width, &height);
++		if (width < CROP_WIDTH || height < CROP_HEIGHT)
++		{
++			fprintf(stderr, "Frame %d is smaller than the logo area\n", frame);
++			return EXIT_FAILURE;
++		}
++
++		remove_dither(pixels, (size_t)width * height);
++		snprintf(name, sizeof(name), "frame-%d.png", frame - FIRST_FRAME + 1);
++
++		if (frame <= FADE_END)
++		{
++			flatten(pixels, (size_t)width * height);
++			write_frame(argv[2], name, pixels, width, height, width);
++		}
++		else
++			write_frame(argv[2], name, pixels, CROP_WIDTH, CROP_HEIGHT, width);
++
++		if (frame == LAST_FRAME)
++		{
++			write_frame(argv[2], "logo.png", pixels, width, height, width);
++
++			// the background has the size of the theme, this sets the scale of the animation
++			memset(pixels, 0xFF, (size_t)width * height * 4);
++			write_frame(argv[2], "frame-0.png", pixels, width, height, width);
++		}
++
++		free(pixels);
++	}
++
++	return EXIT_SUCCESS;
++}
+diff --git a/packages/tools/pslinux-splash/package.mk b/packages/tools/pslinux-splash/package.mk
+new file mode 100644
+index 0000000000..b8a635c6c3
+--- /dev/null
++++ b/packages/tools/pslinux-splash/package.mk
+@@ -0,0 +1,29 @@
++# SPDX-License-Identifier: GPL-2.0-or-later
++# Copyright (C) 2026 Menno van der Graaf
++
++PKG_NAME="pslinux-splash"
++PKG_VERSION="c0fdab4a382cc0ebe5ac625b8fb02f02dc0d7ed6"
++PKG_SHA256="3326369d7eab2d8b3227dd20db0a5ef8b655db34056dbb4e7a2c9d1530aa0a7c"
++PKG_LICENSE="GPL-3.0-only"
++PKG_SITE="https://github.com/MrE8065/PSLinux"
++PKG_URL="https://github.com/MrE8065/PSLinux/archive/${PKG_VERSION}.tar.gz"
++PKG_DEPENDS_INIT="toolchain libpng:host splash-image:init"
++PKG_LONGDESC="Boot splash animation made of the diamond logo of the PSLinux Plymouth theme"
++PKG_TOOLCHAIN="manual"
++
++make_init() {
++  # the converter runs on the build machine, only its output goes into the image
++  ${HOST_CC} -O2 -I${TOOLCHAIN}/include -o ${PKG_BUILD}/pslinux-splash ${PKG_DIR}/converter/pslinux-splash.c \
++    -L${TOOLCHAIN}/lib -Wl,-rpath,${TOOLCHAIN}/lib -lpng16 -lz -lm
++
++  rm -rf ${PKG_BUILD}/splash
++  mkdir -p ${PKG_BUILD}/splash
++  ${PKG_BUILD}/pslinux-splash ${PKG_BUILD}/pslinux/frames ${PKG_BUILD}/splash
++}
++
++makeinstall_init() {
++  mkdir -p ${INSTALL}/splash/pslinux
++    cp ${PKG_BUILD}/splash/*.png ${INSTALL}/splash/pslinux
++    cp ${PKG_DIR}/config/frame-config ${INSTALL}/splash/pslinux
++    cp ${PKG_DIR}/config/splash.conf ${INSTALL}/splash
++}
+diff --git a/packages/tools/splash-image/patches/splash-image-0001-add-animation-loop-and-draw-background-options.patch b/packages/tools/splash-image/patches/splash-image-0001-add-animation-loop-and-draw-background-options.patch
+new file mode 100644
+index 0000000000..c398169723
+--- /dev/null
++++ b/packages/tools/splash-image/patches/splash-image-0001-add-animation-loop-and-draw-background-options.patch
+@@ -0,0 +1,65 @@
++Add animation_loop and animation_draw_background config keys
++
++animation_loop=0 plays the animation once, leaves the last image on the
++framebuffer and exits. animation_draw_background=0 does not draw image 0
++before the animation starts, for animations whose first image covers the
++whole screen in another colour than the background.
++
++--- a/splash-image.c
+++++ b/splash-image.c
++@@ -9,6 +9,7 @@
++ uint32_t screen_size;
++ int fmt = SPNG_FMT_BGRA8;
++ uint8_t end_animation = 0;
+++uint8_t animation_loop = 1;
++ 
++ int get_resize_factor(struct fb_var_screeninfo vinfo, struct spng_ihdr ihdr, scale_t *scale)
++ {
++@@ -338,8 +339,14 @@
++ 	files->current++;
++ 
++ 	// restart loop with image 1, image 0 is the "full screen" image
+++	// without loop the last image stays on the framebuffer
++ 	if (files->current == files->count)
++-		files->current = 1;
+++	{
+++		if (animation_loop)
+++			files->current = 1;
+++		else
+++			end_animation = 1;
+++	}
++ 
++ 	return;
++ 
++@@ -412,6 +419,7 @@
++ 	scale_t scale;
++ 	offset_t offset = {0};
++ 	uint8_t framerate = 20;
+++	uint8_t draw_background = 1;
++ 
++ 	FILE *fd;
++ 	files_t files = {0};
++@@ -486,6 +494,10 @@
++ 
++ 			if (!strcmp(key, "animation_enable"))
++ 				animation_en = value;
+++			else if (!strcmp(key, "animation_loop"))
+++				animation_loop = value;
+++			else if (!strcmp(key, "animation_draw_background"))
+++				draw_background = value;
++ 			else if (!strcmp(key, "animation_offset_x"))
++ 				offset.x = value;
++ 			else if (!strcmp(key, "animation_offset_y"))
++@@ -592,8 +604,10 @@
++ 	}
++ 
++ 	// draw full screen image on framebuffer
++-	for (i = 0; i < vinfo.yres; i++)
++-		memcpy(fbp + i * finfo.line_length, out_full_image + i * ihdr.width * 4, vinfo.xres * 4);
+++	// an animation may skip this when the first image covers the screen
+++	if (draw_background || files.count == 1)
+++		for (i = 0; i < vinfo.yres; i++)
+++			memcpy(fbp + i * finfo.line_length, out_full_image + i * ihdr.width * 4, vinfo.xres * 4);
++ 
++ 	// show other images in loop if available
++ 	if (files.count > 1)
+diff --git a/packages/virtual/initramfs/package.mk b/packages/virtual/initramfs/package.mk
+index b7bd704e8a..d4bc330c4a 100644
+--- a/packages/virtual/initramfs/package.mk
++++ b/packages/virtual/initramfs/package.mk
+@@ -8,7 +8,7 @@ PKG_VERSION=""
+ PKG_LICENSE="GPL-2.0-or-later"
+ PKG_SITE="https://www.libreelec.tv"
+ PKG_URL=""
+-PKG_DEPENDS_INIT="libc:init busybox:init splash-image:init util-linux:init e2fsprogs:init dosfstools:init bkeymaps:init fakeroot:host"
++PKG_DEPENDS_INIT="libc:init busybox:init splash-image:init pslinux-splash:init util-linux:init e2fsprogs:init dosfstools:init bkeymaps:init fakeroot:host"
+ PKG_DEPENDS_TARGET="toolchain ${PKG_NAME}:init"
+ PKG_SECTION="virtual"
+ PKG_LONGDESC="Metapackage for installing initramfs"
+-- 
+2.56.1
+
